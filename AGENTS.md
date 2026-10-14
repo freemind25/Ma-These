@@ -123,6 +123,10 @@ app/api/
 - Schéma : `prisma/schema.prisma`
 - Client : `import { db } from '@/lib/db'`
 - Ne jamais accéder directement au fichier `.db`
+- ⚠️ Dérive des bases (règle anti-récurrence — audit R2, 2026-10-11) : après CHAQUE évolution de `prisma/schema.prisma` et AVANT tout commit, build, tag ou distribution, contrôler la dérive des DEUX bases :
+  `bunx prisma migrate diff --from-schema-datamodel prisma/schema.prisma --to-url file:db/custom.db --exit-code`
+  puis idem sur `file:db/urbanisme-test.db`.
+  Les deux contrôles doivent réussir avec un code de sortie 0 et leurs résultats doivent être consignés. Toute dérive (exit ≠ 0) bloque la suite du processus : push correctif sur la base en retard (runbook doc 46) avant toute reprise. Garde-fou CI : `.github/workflows/build-desktop.yml` l.51-54.
 
 ### IA / AI
 - Client principal : `src/lib/ai/zai-client.ts`

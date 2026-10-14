@@ -14,6 +14,19 @@
 | Produit / version | « Ma Thèse » `1.10.8` (`src-tauri/tauri.conf.json` l.3-4) |
 | Validations déjà acquises côté web sur ce commit exact | C1 build production SUCCÈS + smoke standalone 7/7 · 7 GP validés UI réelle · TNR 1 658/1 658 · lint 0 erreur/247 warnings (preuves : `evidence/c1-build-web.json`, `evidence/vague4-candidat-7dff2c6.json`) |
 
+### §0bis — Identité du candidat R2 (mise à jour GO R2-ADAPTÉ, 2026-10-14 — version d'exécution)
+
+Le §0 ci-dessus (candidat `7dff2c6`, v1.10.8) est conservé pour traçabilité historique — **à ne pas utiliser pour l'exécution** : le C2 final est préparé pour le candidat R2 ci-dessous (instruction propriétaire doc 46 §8.3 ; GO R2-ADAPTÉ signé, fenêtre unique du 2026-10-14).
+
+| Champ | Valeur exacte |
+|---|---|
+| **Commit applicatif à tester** | **`13810b7f39310307b5c3da1dfe1dfc38c24eb4b4`** (court : `13810b7`) — tag **annoté** `candidat-app-audit-v1.2-R2` — branche dédiée `candidat/r2` créée depuis la pointe de `main` à l'instant T (marqueur plateforme inclus) |
+| Commit documentaire (ne pas builder dessus) | tag **annoté** `candidat-docs-audit-v1.2-R2` sur le commit documentaire R2 (étape 11 du plan adapté) — SHA consigné au worklog |
+| **Empreinte d'arbre de référence** | `git archive --format=tar candidat-app-audit-v1.2-R2 \| sha256sum` → **`8f6b4ea335f5ff833db34b156753b7dcf5b371a8945d03d10a3345f89b84f2a3`** (calculée le 2026-10-14 UTC ; le hash complet du commit reste le critère décisif, cf. annexe) |
+| Produit / version | « Ma Thèse » `1.10.9` (6 fichiers de version cohérents — mission PROD-1) |
+| Attestation de capture (étape 6 adaptée, 4/4 PASS) | blob `b35a8d0a198ef1f4041fe7d1560b859901d1bba7` · sha256 test `6b72e1dc…65fb8` · sha256 custom `756c0158…8126d` (skip-worktree) · drift exit 0 ×2 |
+| Validations déjà acquises sur cet état | TNR 1 670/1 670 (PROD-2) · lint 0 erreur/247 warnings (= baseline exacte) · inventaires ro : intégrité `ok` ×2, FK 0 ×2, 30 tables, 5 nouvelles vides · garde-fou CI reproduit localement : 2 échos + exit 0 |
+
 ---
 
 ## §1 — Prérequis machine Windows
