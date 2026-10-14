@@ -3510,3 +3510,17 @@ Work Log:
 
 Stage Summary:
 - Canal /api/c2-transfer REMIS EN SERVICE et re-validé de bout en bout (5/5 identiques, empreintes conformes) — paquet et route strictement intouchés, aucune opération Git, aucune écriture base, aucun build, C2 toujours NON déclarée validée. Protocole opérationnel confirmé : la disponibilité du canal est transitoire (reaper sandbox) ; toute indisponibilité se traite par un simple « relance » du propriétaire suivie d'un téléchargement immédiat.
+
+---
+Task ID: C2-TRANSFER-V2-BASCULE
+Agent: orchestrateur (signalement propriétaire 2026-10-14 : « aucun aperçu » après deux relances du canal)
+
+Task: Abandonner la voie aperçu (inexistante dans l'interface du propriétaire) et basculer sur des voies de livraison alternatives, sans toucher au paquet ni aux red lines.
+
+Work Log:
+- CONSTAT : après deux relances+vérifications du canal HTTP (toutes concluantes côté serveur), le propriétaire ne dispose d'AUCUN panneau d'aperçu dans son interface — la voie /api/c2-transfer est définitivement écartée pour lui. Limite structurelle rappelée : un serveur lancé depuis un tool call ne survit pas au reaper sandbox, le canal ne peut de toute façon être que transitoire.
+- SONDE INFRA (lecture seule) : sortie Internet HTTPS OUVERTE (api.github.com répond — rate-limit anonyme only ; google.com HTTP/2 200) ; origin = https://github.com/freemind25/ThesisFrame.git (lecture seule, aucune manipulation) ; pas de gh CLI ; serveur 3000 arrêté (attendu) ; SHA-256 des 4 petits fichiers du paquet reconfirmés.
+- DÉCISION DE LIVRAISON (proposée au propriétaire, en attente de son GO explicite) : ① voie immédiate — les 4 petits fichiers (script v2, compagnon, gabarit JSON, relevé env) collés en clair dans le chat avec heredoc Git Bash + SHA-256 de contrôle + correctif CRLF ; ② voie bundle (113 Mo) — repo GitHub PRIVÉ temporaire créé par le propriétaire + fine-grained PAT limitée à ce seul repo (Contents RW, expiration courte) → dépôt des 5 fichiers en assets de release par l'orchestrateur → téléchargement Windows → vérification Get-FileHash → suppression du repo + révocation du token. AUCUN push vers origin ; aucune modification candidat/tags/bases ; C2 toujours NON validée. Le token ne sera jamais consigné dans ce journal ni aucun log.
+
+Stage Summary:
+- Bascule actée vers livraison hors-aperçu : 4/5 fichiers remis via chat (octets exacts + empreintes), bundle en attente du GO propriétaire (repo privé + token). Paquet /home/z/c2-r2-20261014/ et route /api/c2-transfer intacts.
