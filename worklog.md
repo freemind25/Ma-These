@@ -3417,3 +3417,18 @@ Work Log:
 Stage Summary:
 - PHASE C2-R2 PRÊTE : le propriétaire dispose du paquet d'exécution complet (bundle vérifié + compagnon + script de pré-contrôles + gabarit JSON pré-rempli) — référence unique : commit 13810b7, empreinte d'arbre 8f6b4ea3…, v1.10.9 ; NE PAS builder sur e109b82 ; audits R2 déjà validés cités acquis sans relance (TNR 1670/1670, lint 0/247, attestation 4/4, garde-fou CI).
 - Exécution C2 par le propriétaire sur sa machine Windows (doc 24 §1-§9 + compagnon C2-R2) ; verdict DESKTOP_WINDOWS_VALIDE / PROBLEMES: … + preuves §7 à retourner ; archivage documentaire puis décision finale MEP — décisions distinctes.
+
+---
+Task ID: C2-ENV
+Agent: orchestrateur (directive propriétaire : « Action immédiate — sur votre machine Windows » : transfert du paquet, précontrôles, build + smoke si PASS, preuves c2-01…c2-13 ; « ne pas lancer le build si l'empreinte ou les précontrôles divergent » ; aucun nouvel audit R2)
+
+Task: Exécuter la validation Windows C2 du candidat 13810b7 — après vérification préalable de la capacité effective de l'environnement d'exécution (lecture seule), conformément à la règle : si l'environnement ne permet pas l'exécution sûre, conserver l'état et signaler le blocage.
+
+Work Log:
+- RELEVÉ D'ENVIRONNEMENT (preuve /home/z/c2-r2-20261014/env-releve-blocage.txt, lecture seule, 15:22 UTC) : Debian GNU/Linux 13 (trixie), kernel 5.10 — AUCUNE machine Windows disponible ; rustc/cargo/rustup ABSENTS (compilation du shell Tauri impossible) ; la cible requise x86_64-pc-windows-msvc exige le linker MSVC + Windows SDK, disponibles uniquement sur Windows (Tauri ne supporte pas le cross-compile vers Windows depuis Linux) ; cmd.exe/powershell/wine ABSENTS ; DISPLAY/WAYLAND ABSENTS (aucun affichage graphique pour le smoke WebView2 interactif + captures c2-01…c2-13) ; 6,6 Go libres vs ≥ 10 Go requis (doc 24 §1.7).
+- CONCLUSION : BLOCAGE D'ENVIRONNEMENT — la C2 (build MSVC/NSIS + smoke WebView2) ne peut PAS être exécutée depuis l'environnement Dev ; elle reste, par conception (doc 24 §0) et par plan convenu, une exécution PAR LE PROPRIÉTAIRE sur SA machine Windows, à partir du paquet déjà prêt (C2-PREP) : /home/z/c2-r2-20261014/ — bundle 114 Mo (SHA-256 dc4639130a6eb11622c5727e01b2c21bb63c3ccecb455e22554946be38571b3c) + compagnon + script pré-contrôles + gabarit JSON pré-rempli.
+- ÉTAT CONSERVÉ (aucune écriture, aucune tentative de build) : dépôt intact — main 5cb9ec4, candidat/r2 e109b82, tags cd1977e7/fc180439, origin f4ca696, bases 756c0158…8126d / 6b72e1dc…65fb8, arbre de travail inchangé (absorption plateforme du worklog attendue).
+- Red lines : 0 écriture base/sauvegarde/preuve · 0 build · 0 modification de code/config · 0 push/fetch · 0 relance d'audit R2.
+
+Stage Summary:
+- C2 : BLOQUÉE côté environnement Dev (faits consignés, état conservé) — exécution à faire par le propriétaire sur sa machine Windows selon les 5 étapes convenues (transfert du paquet → SHA-256 → précontrôles → build+smoke uniquement si PASS → preuves c2-01…c2-13 + JSON complété) ; en attente des preuves §7 pour archivage documentaire puis synthèse MEP.
