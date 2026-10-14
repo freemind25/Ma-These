@@ -3573,3 +3573,20 @@ Work Log:
 
 Stage Summary:
 - Sortie Windows EXIT=2 = deux causes distinctes et bénignes pour l'identité du candidat : ① Bun absent (prérequis à installer) ; ② artefact de conteneur tar multi-plateforme (identité déjà verrouillée par hash de commit EXACT + tree hash Dev e47fff8e… à faire confirmer côté Windows). Relance guidée envoyée ; si le re-run confirme (tree hash égal, drift ×2 exit 0), décision GO build au propriétaire avec écart documenté.
+
+---
+Task ID: C2-R2-PRECTL-V3
+Agent: orchestrateur (propriétaire 2026-10-14 : run #2 Windows des précontrôles v2 APRÈS installation Bun — sortie partielle transmise, EXIT=2, rapport resultat-precontroles-R2-2.txt non reçu (cat vide dans le collage))
+
+Task: Diagnostiquer le run #2, produire le correctif ciblé du contrôle non portable (empreinte tar, étape 4 v2) et livrer la v3 testée — sans toucher candidat/bases/tags, sans simuler Windows, GO build restant décision propriétaire.
+
+Work Log:
+- RUN #2 WINDOWS (sortie partielle) : Bun INSTALLÉ et fonctionnel (bun --version → 1.3.14, identique au Dev) ; les 2 erreurs PowerShell = artefacts de collage (marqueur [200~ , pipe « | » avalé) — inutile de réinstaller ; « git rev-parse "13810b7^tree" » = accolades perdues au collage (syntaxe exacte : « ^{tree} ») ; v2 relancée → EXIT=2 ; cat du rapport R2-2 SANS contenu → statut étape 5 (drift ×2) du run #2 inconnu.
+- CAUSE RACINE ÉTAPE 4 CONFIRMÉE PAR PREUVE : empreinte « git archive --format=tar | sha256sum » NON portable — sandbox git 2.47.3/Linux REPRODUIT 8f6b4ea3…f2a3 (référence v2, my-project) ; git Windows 2.49 ne peut jamais l'égaler pour le MÊME contenu (f2ddb60e…d4f902) ; identité candidat déjà verrouillée par étapes 1-3 PASS (hash commit exact + arbre propre).
+- V3 CRÉÉE : /home/z/c2-r2-20261014/c2-r2-precontroles-v3.sh (SHA-256 500a9a463c9ab7a1a3ffd465522a782a3f8bc10e432e0cfc9245be20041895ee). Différence UNIQUE avec v2 : étape 4 remplacée par le hash d'objet arbre PORTABLE « git rev-parse <commit>^{tree} » attendu e47fff8e1af5a42110b6a0e26e70d31332a2260d ; empreinte tar conservée en [INFO] documentatif NON bloquant (doc 24 « documenter les deux empreintes ») ; EXIT=0/2 imprimé explicitement ; rapport auto-sauvegardé (tee) resultat-precontroles-R2-3.txt ; étapes 1-3 et 5 (drift ×2, bunx prisma@6.19.2 épinglé) STRICTEMENT identiques.
+- TEST BOUT-EN-BOUT SANDBOX : clone NEUF depuis candidat-r2-13810b7.bundle (/home/z/.cache/c2v3-check) → checkout 13810b7f… OK · arbre propre · HEAD exact · arbre e47fff8e… exact · drift ×2 « No difference detected. » · EXIT=0 (code retour 0). Warning « remote HEAD nonexistent ref » au clone = attendu (bundle sans HEAD).
+- LIVRAISON au propriétaire par canal chat (heredoc « C2EOF » + sha256sum à comparer — les accolades/accolages JSON ont déjà survécu à ce canal 5/5) ; consignes : un seul collage, vérifier SHA 500a9a46…95ee, bun --version (export PATH en secours), coller la sortie complète ; si EXIT=0 → GO build doc 24 §3 (rappel worklog précédent : déplacer le dossier vers un chemin SANS espace avant le build).
+- Red lines : 0 modification candidat/tags/bases · 0 build/simulation Windows · v3 = outil de vérification uniquement · C2 NON validée.
+
+Stage Summary:
+- Diagnostic run #2 clos : Bun résolu (1.3.14 installé côté Windows) ; seul le contrôle tar de v2 est structurellement impossible sous Windows (preuve croisée Linux reproduite ce jour). v3 portable TESTÉE exit 0 en clone neuf, livrée au propriétaire (SHA 500a9a46…95ee). Prochain jalon : sortie v3 Windows — EXIT=0 ⇒ GO build + 8 smoke + preuves c2-01…c2-13 + c2-build-windows-R2.json ; verdict C2 ensuite, sur preuves uniquement.
