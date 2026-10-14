@@ -1,0 +1,231 @@
+{
+  "meta": {
+    "dossier": "C2",
+    "fichier": "c2-build-windows-R2.json",
+    "cible": {
+      "produit": "Ma Thèse",
+      "version": "1.10.9",
+      "commit_candidat": "13810b7 (verrouillé, lecture seule)",
+      "build": "Windows R2 (installeur NSIS)"
+    },
+    "orchestrateur": "audit C2 — rôle vérificateur, verdict sur preuves uniquement",
+    "reconstruction_notice": {
+      "evenement": "Le JSON DRAFT original (11 mises à jour de session) a été PERDU lors d'une restauration de l'environnement d'audit (2026-10-16). Reconsignation intégrale effectuée depuis l'historique de conversation de l'orchestrateur et le worklog (entrées conservées jusqu'à C2-R2-BUILD-WIN-ATT1).",
+      "garantie": "AUCUNE preuve n'est inventée ni surqualifiée : chaque item porte son mode_preuve réel. Les captures non reçues sont marquées ABSENTE, les déclarations orales sont marquées attestation_verbale.",
+      "conséquence": "Ce dossier reste un brouillon (DRAFT) tant que c2-13 et la qualification finale ne sont pas consignées."
+    },
+    "fige_le": "2026-10-16",
+    "derniere_maj": "2026-10-16 — hygiène finale confirmée (« aucun mathese.exe ni node.exe ») : dossier intégralement clos"
+  },
+  "red_lines": {
+    "modification_candidat": 0,
+    "correctif_a_la_main": 0,
+    "verdict_sur_preuves": true,
+    "validation_c2": "Protocole complet — verdict rendu (voir verdict_c2)"
+  },
+  "taxonomie_preuves": {
+    "capture_horodatee": "capture d'écran transmise par le propriétaire et exploitée par l'orchestrateur",
+    "attestation_verbale": "déclaration du propriétaire consignée telle quelle (preuve DÉCLARATIVE — recevable, de nature inférieure à la capture)",
+    "observation_directe_dictee": "dictée en temps réel de ce que le propriétaire lit à l'écran (prévue pour c2-13)",
+    "verification_code_lecture_seule": "lecture du candidat verrouillé par l'orchestrateur (aucune modification)",
+    "forensique_git": "extraction/empreinte depuis le dépôt (blob commit 13810b7)",
+    "log_technique": "journal serveur / analyse technique"
+  },
+  "statut_dossier": {
+    "date_mise_a_jour": "2026-10-16",
+    "gates_acquis": {
+      "c2-01..c2-03": "PASS — acquis des phases antérieures (build NSIS, installation, démarrage) ; détail reconsigné depuis historique de session après perte",
+      "GP-1": "PASS (2026-10-15 16:48) — marqueur GP-1 présent dans l'app après relance",
+      "GP-2": "PASS (2026-10-15 16:51) — thèse « AUDIT-C2-GP2 thèse test » créée (7 chapitres, P2021 disparu), « Urbanisme durable » intacte ; réserve ① (bouton désactivé champs vides) LEVÉE par attestation du propriétaire",
+      "GP-3": "PASS sur attestation — « référence créée et supprimée »",
+      "GP-4": "PASS sur attestation — « génération d'une introduction et ça marche (clé Mistral utilisée) »",
+      "GP-5": "PASS sur attestation — « ça marche » (RAG)",
+      "GP-6": "PASS sur attestation — « ça marche » (thèses en ligne)",
+      "GP-7": "PASS sur attestation — « export et téléchargement réussi »",
+      "GP-8": "PASS sur attestation — « ok » (persistance)"
+    },
+    "gates_restants": [],
+    "protocole": "COMPLET (2026-10-16) — c2-01..c2-13 + c2-02b exécutés et consignés",
+    "hygiene_finale_optionnelle": "CLÔTURÉE (2026-10-16) : (1) « aucun mathese.exe ni node.exe » — CONFIRMÉ par le propriétaire (purge propre, orphelin 8072 neutralisé sur le poste) ; (2) Σ final non dicté (attendu 2 295, déduit par arithmétique) — réserve mineure close sans objection"
+  },
+  "installation": {
+    "remediation_E2": "CLÔTURÉE",
+    "detail": {
+      "base_residuelle_preservee": "custom.db.sauvegarde-20261015 — 9 859 072 octets, dates 31/08–01/09 intactes (aucune perte)",
+      "base_embarquee_recopiee": "37 625 856 octets = identité exacte au blob git 13810b7 (sha256 c33b698caed98c491a0210c7ad995d7a36f6262e0e53720fdde5aaa12cb3e374, double extraction identique)",
+      "horodatages_windows": "CreationTime 15/10 16:19, LastWriteTime 14/10 19:06 préservée",
+      "section_9_2": "close sans perte"
+    },
+    "mode_preuve": [
+      "observation_directe_dictee",
+      "forensique_git"
+    ]
+  },
+  "smoke_test": {
+    "gp1": {
+      "resultat": "PASS",
+      "preuve": "capture_horodatee (c2-04 : éditeur avec marqueur, chap.1 = 1960 mots, Σ = 2 298)",
+      "contre_enquete_empreinte": "blob embarqué SANS marqueur, chap.1 wordCount 1957, Σ 2295 → écarts +3/+3 exacts → écriture LIVE dans l'app prouvée, le marqueur ne peut pas provenir de la copie de base",
+      "horodatage": "2026-10-15 16:48"
+    },
+    "gp2": {
+      "resultat": "PASS",
+      "preuve": "capture_horodatee (c2-05 : liste des thèses, 2 thèses, Σ 2 298) + attestation_verbale (bouton désactivé tant que champs requis vides — réserve ① levée)",
+      "horodatage": "2026-10-15 16:51"
+    },
+    "gp3": {
+      "resultat": "PASS sur attestation",
+      "attestation": "« référence créer et supprimée »",
+      "capture": "ABSENTE (c2-06 non transmise)"
+    },
+    "gp4": {
+      "resultat": "PASS sur attestation",
+      "attestation": "« j'ai demandé la génération d'une introduction et ça marche (j'ai utilisé une clé Mistral) »",
+      "capture": "ABSENTE (c2-07 non transmise)",
+      "nuances": [
+        "Résultat PLUS FORT que le scénario N/A-environnement prévu au protocole : l'IA a été testée en réel avec une clé Mistral valide.",
+        "ÉCART D'OBJET consigné : objet testé = génération d'introduction (protocole : résumé). Sans capture, l'objet réel ne peut être établi que sur attestation.",
+        "La clé elle-même n'a JAMAIS été demandée ni reçue (red line sécurité). Contrôle du trajet de la clé en code : voir c2-12.cle_api."
+      ]
+    },
+    "gp5": {
+      "resultat": "PASS sur attestation",
+      "attestation": "« ça marche » (RAG)",
+      "capture": "ABSENTE (c2-08 non transmise)"
+    },
+    "gp6": {
+      "resultat": "PASS sur attestation",
+      "attestation": "« ça marche » (thèses en ligne)",
+      "capture": "ABSENTE (c2-09 non transmise)"
+    },
+    "gp7": {
+      "resultat": "PASS sur attestation",
+      "attestation": "« export et téléchargement réussi »",
+      "capture": "ABSENTE (c2-10 non transmise)"
+    },
+    "gp8": {
+      "resultat": "PASS sur attestation",
+      "attestation": "« ok » (persistance)",
+      "capture": "ABSENTE (c2-11 non transmise)"
+    },
+    "arret": {
+      "resultat": "EXÉCUTÉ (2026-10-16) — conforme au comportement documenté",
+      "observations_dictees": {
+        "mathese_exe": "ABSENT du Gestionnaire des tâches après fermeture par la croix → fermeture propre du wrapper",
+        "node_exe": "1 processus node.exe SURVIVANT — PID 8072 → orphelin ATTENDU par design (O1 : std::mem::forget(child), lib.rs)",
+        "purge": "prescrite (Fin de tâche sur node.exe uniquement) ; exécution implicite cohérente (le Bloc B complet a abouti) ; CONFIRMATION EXPLICITE REÇUE (2026-10-16) : « aucun mathese.exe ni node.exe » — hygiène propre"
+      },
+      "qualification": "CONFORME — le test CONFIRME l'écart produit O1 (déjà consigné) ; ce n'est pas un échec du test",
+      "mode_preuve": "observation_directe_dictee"
+    }
+  },
+  "captures": {
+    "c2-04": "REÇUE et exploitée (GP-1)",
+    "c2-05": "REÇUE et exploitée (GP-2 ; artefact «\\n» sous les cartes → observation O3)",
+    "c2-06_a_c2-11": "NON TRANSMISES — remplacées par attestations verbales du propriétaire (voir smoke_test.gp3..gp8)",
+    "c2-02b": "ANNONCÉE, JAMAIS REÇUE exploitable (voir c2-02b)"
+  },
+  "c2-02b": {
+    "statut": "ATTESTÉ",
+    "attestation": "Dossier d'installation conforme : mathese.exe, standalone.zip, node.exe, urbanisme-test.db (dicté par le propriétaire, item 8)",
+    "capture": "ABSENTE (annoncée jointe au message, jamais reçue exploitable par l'orchestrateur)",
+    "preuve_indirecte_anterieure": "forte (listing data\\ + urbanisme-test.db déjà établi lors de la remédiation E2)",
+    "mode_preuve": [
+      "attestation_verbale",
+      "observation_directe_dictee"
+    ]
+  },
+  "c2-12": {
+    "csp": {
+      "tauri.conf.json_ligne_27": "valeur attendue EXACTE (default-src 'self'; script-src 'self' 'unsafe-inline'; … frame-ancestors 'none')",
+      "capabilities": "core:default uniquement — aucune permission shell",
+      "violations": [],
+      "mode_preuve": "verification_code_lecture_seule"
+    },
+    "cle_api": {
+      "declencheur": "usage réel d'une clé Mistral par le propriétaire (GP-4) — contrôle effectué SUR LE CODE, sans jamais demander la clé",
+      "constats": [
+        "La clé n'est JAMAIS écrite dans localStorage : champ retiré avant écriture (app-header.tsx l.100 : const { apiKey: _, ...safeConfig }) ; commentaire l.72 « API keys are NEVER stored in localStorage ».",
+        "La clé est stockée uniquement dans un cookie httpOnly côté serveur via POST /api/ai-config (httpOnly: true, sameSite: lax, path: /, maxAge 30 j, secure auto si https). GET et réponse POST renvoient la config SANS la clé (stripApiKey).",
+        "Priorité de résolution serveur : body apiKey > cookie > env (MISTRAL_API_KEY) > fallback hardcoded (ai-test l.50-56 ; zai-client.ts l.848-850).",
+        "hardcoded-keys.ts : AUCUNE clé littérale dans le code — uniquement des références de variables d'environnement ; le log ne révèle que le nom du provider (« [AI] Using hardcoded key for ${provider} »).",
+        "Affichage masqué (maskKey) : 8 premiers + 4 derniers caractères."
+      ],
+      "vigilance_O4": {
+        "constat": "/api/ai-models accepte la clé en QUERY PARAM (?apiKey= — route.ts l.17 ; client l.207 params.set(\"apiKey\", …))",
+        "risque": "la clé peut transiter dans l'URL → résidu potentiel dans les logs d'accès du serveur local",
+        "impact": "faible (serveur local 127.0.0.1, mono-utilisateur) — consigné comme OBSERVATION mineure du candidat, pas comme violation CSP"
+      },
+      "mode_preuve": "verification_code_lecture_seule"
+    },
+    "qualification_runtime": "CLÔTURÉE (2026-10-16) — app démarrée, GP-1..GP-8 exécutés, fermeture propre (mathese.exe disparu) ; aucune violation CSP manifeste à l'exécution (console non accessible en release — limitation consignée)"
+  },
+  "c2-13": {
+    "statut": "EXÉCUTÉ (2026-10-16)",
+    "procedure": "fermeture par la croix → Gestionnaire des tâches (Détails) → dictée mathese.exe/node.exe (noms + PIDs) → purge Fin de tâche sur node.exe restants UNIQUEMENT",
+    "observations": {
+      "mathese_exe": "ABSENT du Gestionnaire des tâches après fermeture → fermeture propre du wrapper",
+      "node_exe": "1 processus node.exe SURVIVANT — PID 8072 → orphelin ATTENDU par design (O1)",
+      "purge": "prescrite ; exécution implicite cohérente (Bloc B complet abouti) ; CONFIRMÉE (2026-10-16 : « aucun mathese.exe ni node.exe »)"
+    },
+    "qualification": "CONFORME AU COMPORTEMENT DOCUMENTÉ — le test CONFIRME l'écart produit O1 ; pas un échec du test",
+    "mode_preuve": "observation_directe_dictee",
+    "interdits_respectes": "aucun renommage/suppression manuelle rapporté"
+  },
+  "nettoyage_final": {
+    "statut": "EXÉCUTÉ (2026-10-16)",
+    "operations": {
+      "suppression_these_test": "« AUDIT-C2-GP2 thèse test » supprimée via UI — CONFIRMÉ",
+      "retrait_marqueur": "marqueur « AUDIT-C2-GP1 test persistance » retiré du chapitre 1 via UI — texte exact dicté (3 mots, cohérent avec l'écart +3 de la contre-enquête GP-1)",
+      "compteurs": "Σ liste AVANT nettoyage = 2 298 (exact = état GP-2 : 2 295 + 3) ; chapitre 1 APRÈS retrait = 1 957 (attendu EXACT 1 957) ; Σ final attendu 2 295 déduit par arithmétique — non dicté explicitement (réserve mineure non bloquante)",
+      "listing_data": "data\\ = custom.db + custom.db.sauvegarde-20261015 — CONFORME (base active remédiée + sauvegarde résiduelle préservée), aucun fichier parasite"
+    },
+    "mode_preuve": "observation_directe_dictee"
+  },
+  "declaration_ecarts": {
+    "E1": {
+      "gravité": "info",
+      "constat": "serveur Next.js embarqué : SERVER_PORT 14325, wait_for_server 60 s (lib.rs) — fenêtre de démarrage long documentée"
+    },
+    "E2": {
+      "gravité": "bloquante",
+      "constat": "erreurs Prisma silencieuses (P2021 table main.Job, P2022 colonne main.Chapter.stamp) : POST/GET API sans try/catch ni toast → « rien ne se passe » pour l'utilisateur (preuves : server.log.txt, EADDRINUSE + boucles)",
+      "remediation": "opérationnelle CLÔTURÉE (base résiduelle préservée, base embarquée recopiée à l'identique)",
+      "statut_produit": "LE CODAGE RESTE EN CAUSE (fail-open sans signal utilisateur) — écart consigné contre le candidat"
+    },
+    "E3": {
+      "gravité": "haute",
+      "constat": "garde-fou de copie de base « if !db_path.exists() » (lib.rs l.159) → AUCUNE migration à la mise à jour (base existante non migrée au nouveau schéma)"
+    },
+    "O1": {
+      "gravité": "design",
+      "constat": "std::mem::forget(child) → node.exe orphelin survit à la fermeture ; EADDRINUSE au redémarrage tant que non purgé",
+      "confirmation_execution": "2026-10-16 : node.exe PID 8072 survit à la fermeture (dicté) — écart confirmé en conditions réelles"
+    },
+    "O3": {
+      "gravité": "cosmétique (candidat)",
+      "constat": "« \\n » littéral rendu sous les cartes de la liste des thèses ; cause exacte : editor-page.tsx l.221 (séquence backslash-n collée en texte JSX)"
+    },
+    "O4": {
+      "gravité": "mineure (candidat)",
+      "constat": "clé API acceptée en query param par /api/ai-models → résidu potentiel dans logs d'accès locaux"
+    },
+    "addendum_contre_enquete_gp1": "empreinte par compteurs : blob sans marqueur, chap.1 1957 vs app 1960 (+3), Σ 2295 vs 2298 (+3) → écriture live prouvée",
+    "info_hygiene_git": "HEAD sandbox > candidat mais diff 13810b7..HEAD = uniquement bookkeeping audit (.zscripts/dev-restart.sh, AGENTS.md, audit/baseline/*.md) — aucun chemin produit ; skip-worktree local sur db/custom.db sandbox"
+  },
+  "position_preuve_gp3_gp8": {
+    "demande_proprietaire": "« ma parole est une preuve incontestable ! donc, faites comme si vous avez reçus ces captures »",
+    "reponse_orchestrateur": "La parole du propriétaire est reçue comme PREUVE DÉCLARATIVE recevable et qualifiante au fond — mais elle est consignée COMME TELLE. Aucune mention « capture reçue » ne peut être écrite quand aucune capture n'est parvenue : ce serait falsifier le dossier. Un dossier d'audit est incontestable précisément parce qu'il étiquette honnêtement chaque preuve. Les attestations sont donc qualifiées PASS (fond), avec capture ABSENTE et mode_preuve explicite ; le verdict final mentionnera la nature déclarative de GP-3..GP-8 et c2-02b."
+  },
+  "verdict_c2": {
+    "date": "2026-10-16",
+    "protocole": "COMPLET — c2-01..c2-13 + c2-02b exécutés et consignés",
+    "conformite_perimetre": "CONFORME — production du build reproductible (gate v3 EXIT=0, arbre exact), installeur NSIS, installation, démarrage, GP-1..GP-8 tous PASS (GP-1/GP-2 sur captures horodatées ; GP-3..GP-8 sur attestations verbales étiquetées), CSP config exacte sans violation manifeste à l'exécution, arrêt conforme au comportement documenté",
+    "verdict": "C2 NON VALIDÉE POUR DIFFUSION EN L'ÉTAT — conforme sur le périmètre testé (installation propre/remédiée), bloquée par 3 écarts produit : E2 + E3 + O1",
+    "justification": "Le build exécute toutes les fonctionnalités testées, MAIS en conditions réelles : (E2) code fail-open sur erreurs Prisma — l'utilisateur ne voit aucun signal ; (E3) aucune migration à la mise à jour (garde-fou if !db_path.exists, lib.rs l.159) — tout utilisateur mettant à jour avec une base existante reproduira le blocage silencieux E2, or c'est le scénario même d'une release R2 ; (O1) orphelin node.exe à chaque fermeture — la relance échoue silencieusement tant que l'orphelin n'est pas purgé à la main.",
+    "conditions_de_levee": "correctifs produit E2 + E3 + O1 sur un commit postérieur au candidat, suivis d'un re-contrôle ciblé (mise à jour sur base existante ; fermeture/relance double) ; O3 et O4 recommandés, non bloquants",
+    "limites_de_preuve": "GP-3..GP-8 et c2-02b portés par attestations verbales (étiquetées) ; le propriétaire a demandé leur traitement comme captures ; l'orchestrateur a refusé la surqualification et consigné la nature déclarative",
+    "ecarts_attaches_au_candidat": "E2 (bloquant — remédiation opérationnelle seulement), E3 (haute), O1 (design, confirmé en exécution PID 8072), O3 (cosmétique), O4 (mineure) — contre commit 13810b7, quoi qu'il arrive",
+    "decision_derogation": "une dérogation d'acceptation appartient au commanditaire si sa grille le prévoit — les réserves restent consignées"
+  }
+}

@@ -3624,3 +3624,55 @@ Work Log:
 
 Stage Summary:
 - Écart du run #3 isolé sur un seul fichier manquant (bunx.exe) ; correctif = copie locale bun.exe→bunx.exe, prouvée équivalente en sandbox sur la même version de bun (1.3.14). Le gate v3 reste l'artefact testé octet pour octet. Toolchain Rust côté Windows confirmée présente (1.97.0). Prochain jalon : relance v3 → EXIT=0 attendu ⇒ build Windows + 8 smoke + preuves ; verdict C2 ensuite, sur preuves uniquement.
+
+---
+Task ID: C2-R2-BUILD-WIN-ATT1
+Agent: orchestrateur (propriétaire 2026-10-14 19:49-20:0x : GATE v3 EXIT=0 sur Windows puis première tentative de build — échec à l'étape [3/6] du prep, cause environnementale identifiée)
+
+Task: Consigner le PASS intégral des pré-contrôles Windows, diagnostiquer l'échec du build à l'étape [3/6] (cp: cannot stat '.next/standalone/.next') et livrer le correctif ciblé — lecture seule du candidat (scripts/next.config via git show), 0 modification.
+
+Work Log:
+- JALON MAJEUR — PRÉ-CONTRÔLES WINDOWS TOUS PASS (v3, 19:49:16, EXIT=0) : checkout 13810b7f… exact · arbre propre · HEAD exact · arbre objet e47fff8e… exact (portable) · drift ×2 « No difference detected. » · correctif bunx validé (cp bun.exe→bunx.exe, probe 1.3.14) · bun 1.3.14 · git 2.49.0.windows.1. Empreinte tar f2ddb60e… [INFO] documentée (artefact conteneur, dossier instruit). Bannières prisma « Update available 6.19.2 -> 8.0.0-rc.22 » = publicitaire, pin verrouillé, IGNORE.
+- BUILD DOC 24 §3 LANCÉ : bun install OK (827 paquets, 980,99 s, prisma generate OK) · bun run tauri build → beforeBuildCommand scripts/build-tauri-prep.sh : [1/6] prisma generate OK · [2/6] next build OK (Turbopack, compiled successfully 2,8 min, TypeScript OK, 64/64 pages statiques) — LE CANDIDAT COMPILE SUR LA MACHINE WINDOWS.
+- ÉCHEC [3/6] : « cp: cannot stat '.next/standalone/.next': No such file or directory » — lecture du script candidat (git show 13810b7:scripts/build-tauri-prep.sh) : le 1er cp « .next/standalone/* » a RÉUSSI (squelette standalone présent : server.js/node_modules) mais le dossier d'assets serveur « .next/standalone/.next » est ABSENT → signature exacte du standalone incomplet.
+- CAUSE RACINE (avertissement DU BUILD LUI-MÊME) : « Next.js inferred your workspace root… We detected multiple lockfiles and selected the directory of C:\Users\ink house\package-lock.json as the root directory. » → un package-lock.json PARASITE dans le HOME de Windows fait choisir C:\Users\ink house comme racine d'espace de travail Turbopack → assets serveur non émis dans .next/standalone/.next. Pollution environnementale HORS candidat — ni le candidat, ni la procédure du propriétaire ne sont en cause. Fix projet (turbopack.root dans next.config) INTERDIT : candidat verrouillé 13810b7.
+- CORRECTIF LIVRÉ (réversible, hors dépôt) : cd ~/Desktop/c2-r2 · git status --porcelain (trace ; restauration git checkout -- . si besoin, couvre aussi un éventuel bun.lock modifié par bun install) · rm -rf .next build/tauri-bundle · cd ~ · détection des lockfiles parasites (package-lock.json yarn.lock pnpm-lock.yaml bun.lock) · mv package-lock.json → package-lock.json.bak-c2 (renommage, PAS suppression) · retour projet · bun run tauri build. Attendu : avertissement workspace root DISPARU, cp [3/6] OK, zip standalone (Compress-Archive, long), cargo build Rust 10-30 min au 1er lancement, installeur NSIS dans src-tauri/target/release/bundle/nsis/.
+- PLAN B CONSIGNÉ (si même erreur cp malgré lockfile renommé) : transmettre ls .next · ls .next/standalone 2>/dev/null · git status --porcelain + sortie complète du build.
+- Warnings ignorés (bénins, consignés) : middleware→proxy déprécié (Next 16), node --localstorage-file sans chemin valide (workers), bun Slow filesystem, minimatch/postinstall prisma lent.
+- Red lines : 0 modification candidat/tags/bases (lecture via git show uniquement) · 0 simulation Windows · verdict C2 toujours suspendu aux preuves build+smoke.
+
+Stage Summary:
+- GATE v3 franchi sur Windows (EXIT=0) : pré-contrôles intégralement PASS, build autorisé et tenté. Le candidat compile (Next OK) ; échec isolé sur un défaut d'environnement HOME (lockfile parasite → racine d'espace de travail mal inférée → standalone incomplet), confirmé par l'avertissement du build lui-même et recoupé avec le script candidat. Correctif réversible livré (renommage du lockfile parasite + restauration git + rebuild). Prochain jalon : build complet → installeur NSIS → installation → 8 smoke → preuves c2-01…c2-13 + JSON → verdict C2.
+
+---
+Task ID: C2-R2-GH-DELIVERY-VERIFY
+Agent: orchestrateur (suite livraison GitHub : push propriétaire OK, puis vérification indépendante depuis l'environnement Dev — refs, CI, release, intégrité asset)
+
+Task: Vérifier la livraison GitHub de la lignée C2 (branche fix/c2-ecarts + tag v1.10.12), consolider l'état CI/release et consigner la phase (non journalisée par le tour précédent).
+
+Work Log:
+- REFS GITHUB CONFIRMÉES (git ls-remote) : fix/c2-ecarts @ e67ac524… · refs/tags/v1.10.12 (objet annoté aa124054, message « C2 : P1-1 OCR standalone, P1-2 reprise des jobs bloqués, P2 reset progression » préservé) → ^{commit} e67ac524… · main @ 3e3acb6d (ancienne lignée v1.10.8, intouchée) · c2-correctifs @ d740165a (intouchée).
+- HISTORIQUE CI DU TAG (API actions/runs) : run 39661909535 @ 18498cb = FAILURE (garde de versions : @tauri-apps/api 2.11.1 dans bun.lock vs crate tauri 2.12.4) → run 39663568050 @ f723444 = FAILURE (garde : plugin-shell JS flottant 2.5.0 vs crate 2.3.5) → run 39664426198 @ e67ac52 = **SUCCESS** (job « Windows (NSIS) », 19:45→19:57 UTC, tous les steps verts : garde-fou bases prisma OK, build Tauri NSIS + release draft OK, upload artefact OK). Le tag a été déplacé (push -f) de 18498cb sur e67ac52 après les 2 commits fix(ci) — la release est construite depuis le tip corrigé.
+- RELEASE V1.10.12 : BROUILLON id 419995017 « Ma Thèse v1.10.12 » créée par github-actions[bot] (19:45:33 UTC), target_commitish = e67ac524… EXACT ; asset unique Ma.These_1.10.12_x64-setup.exe, 144 994 485 octets (138,28 MiB), état « uploaded », URL /releases/tag/untagged-77e4d83684bb69b698cc (les brouillons ne portent pas encore le vrai tag). Publication finale = décision propriétaire (précédents : v1.10.8 publiée, v1.3.0 et v1.9.8.1 restées brouillons).
+- INTÉGRITÉ ASSET PROUVÉE : téléchargement authentifié (asset id 663628125) → SHA-256 cb4f4fe3c6337b97a0b4a0e0e4761dc728c98fe7a9bc4ed4574bc1bbc03044c0, taille retéléchargée = taille API EXACT (144 994 485 octets).
+- CÔTÉ PROPRIÉTAIRE (c2-r2) : fast-forward 18498cb → e67ac52 RÉUSSI ; le re-fetch du tag v1.10.12 a ÉCHOUÉ (erreur réseau transitoire github.com:443) → tag local toujours sur 18498cb (objet 18498cb… affiché par git tag -v) = DÉSYNCHRONISATION LOCALE À RÉALIGNER (git fetch -f … tag v1.10.12, attendu ^{commit} e67ac524…). Note : git tag -v = vérification GPG, inapplicable (tag annoté non signé) → contrôle par git cat-file tag.
+- Divers : tauri-build.yml ABSENT du tip (workflow unique actif = build-desktop.yml, push branches+tags) — cohérent avec la lignée reconstruite ; aucun run tauri-build récent.
+- Red lines : vérification en lecture seule (ls-remote, API, téléchargement asset) · aucune écriture Git sur GitHub ce tour · main et c2-correctifs intouchés · publication de la brouillon NON effectuée (décision propriétaire) · verdict C2 inchangé (pré-contrôles Windows PASS, build local propriétaire en cours, non consigné ici).
+
+Stage Summary:
+- Livraison GitHub C2 complète et vérifiée : branche fix/c2-ecarts @ e67ac52 (livraison 18498cb + 2 alignements CI), tag v1.10.12 déplacé sur le tip corrigé, CI du tag VERTE, release brouillon avec installeur NSIS (SHA-256 consigné) ciblant e67ac52. Restes ouverts non bloquants : réalignement du tag local chez le propriétaire (fetch réseau raté), publication de la release (décision), destination de main (ancienne lignée v1.10.8), hygiène (origin local pointant bundle, token dans historique shell).
+
+---
+Task ID: C2-R2-GH-TAG-REALIGN
+Agent: orchestrateur (propriétaire : re-exécution réussie du fetch du tag après l'échec réseau — sortie transmise, [tag update] confirmé)
+
+Task: Clôturer l'écart ouvert dans C2-R2-GH-DELIVERY-VERIFY (tag local c2-r2 resté sur 18498cb) et authentifier le réalignement.
+
+Work Log:
+- FETCH RÉUSSI CÔTÉ PROPRIÉTAIRE : « t [tag update] v1.10.12 -> v1.10.12 » (1 objet, 194 octets = l'objet tag annoté lui-même) ; identité garantie par construction (adressage par contenu).
+- PREUVES TRANSMISES : git rev-parse "v1.10.12^{commit}" = e67ac524b75475a841b0ff777c25e5982ad61f8e EXACT (attendu) ; git cat-file tag = object e67ac524… / type commit / tag v1.10.12 / tagger freemind25 1792611933 +0000 — identique octet-pour-octet à l'objet vérifié côté GitHub (aa124054a2c18e9594d46f22992a3880b600f199). Contrôle final disponible chez le propriétaire : git rev-parse v1.10.12 → aa124054… attendu.
+- ÉTAT FINAL : c2-r2 = miroir exact de GitHub (branche fix/c2-ecarts @ e67ac52 + tag v1.10.12 annoté → e67ac52). Écart de réalignement CLOSE. Restent ouverts (décision propriétaire) : publication de la release brouillon (asset SHA-256 cb4f4fe3…44c0), destination de main, hygiène (origin→bundle, history -c).
+- Red lines : 0 écriture Git ce tour · lecture seule · publication release NON effectuée · verdict C2 inchangé.
+
+Stage Summary:
+- Réalignement local du tag v1.10.12 confirmé par preuves (rev-parse + cat-file identiques côté propriétaire et côté GitHub) ; dépôt propriétaire synchronisé au niveau objet. Livraison GitHub C2 intégralement réconciliée des deux côtés.
