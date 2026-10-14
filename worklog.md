@@ -3494,3 +3494,19 @@ Stage Summary:
 - PAQUET C2-R2 v2 DÉFINITIF (5 fichiers, empreintes 2026-10-14) : candidat-r2-13810b7.bundle dc4639130a6eb11622c5727e01b2c21bb63c3ccecb455e22554946be38571b3c · c2-r2-precontroles-v2.sh 770916065b3a7f71ddca36e98e181a09e99ef7e5c8eaf93528e22793a3ed7a40 · C2-R2-compagnon-execution.md 6b01d75e7842c62574643f99614fe75d96d307c4706ef9183c84c64ce52db21a · c2-build-windows-R2.json 0ac46dc575a1ab839690b4560855007ff8a605dad1e816a4d49837160ffa5ee1 · env-releve-blocage.txt 68cb974ad8bae58216cdb478be56e6acd4fc578b79742c0164949022569a23bf. La v1 (34954997…) n'est plus servie par le canal (HTTP 400) et est archivée hors paquet.
 - Précontrôles v2 validés nominalement en clone nu jetable (exit 0, TOUS PASS, drift 6.19.2 ×2) + arrêt fail-closed confirmé (exit 2) — le faux-FAIL Windows de l'étape 5 est éliminé. Procédure Windows définitive transmise au propriétaire (téléchargement → SHA-256 ×5 → clone → bash ../c2-r2-precontroles-v2.sh → build doc 24 §3 si et seulement si PASS).
 - RESTANT : ① le propriétaire télécharge et confirme → alors désactivation de la route (suppression dossier) + vérification 404 + consignation ; ② exécution C2-R2 par le propriétaire sur sa machine Windows (précontrôles → build → smoke §4-§5 → preuves c2-01…c2-13 + JSON complété) ; ③ examen des preuves puis décision MEP (sans refaire les audits R2). Limitation d'infrastructure consignée : le serveur Next lancé depuis les tool calls ne survit pas au reaper de session — chaque intervention HTTP requiert une relance en tête de tool call ; le paquet sur disque et ses empreintes sont en tout état de cause intangibles.
+
+---
+Task ID: C2-TRANSFER-V2-RELANCE
+Agent: orchestrateur (signalement propriétaire 2026-10-14 : « je n'ai pas d'aperçu pour ouvrir une page et télécharger les fichiers »)
+
+Task: Diagnostiquer l'absence d'aperçu côté propriétaire et remettre le canal /api/c2-transfer en service immédiatement, sans toucher au paquet ni aux red lines.
+
+Work Log:
+- DIAGNOSTIC : plus AUCUN processus en écoute sur le port 3000 au moment du signalement (ss : rien) — le serveur Next du canal avait été emporté (OOM/reaper, limitation d'infrastructure déjà consignée). Le propriétaire ne voyait donc rien dans son panneau d'aperçu : le canal était simplement à l'arrêt, pas supprimé.
+- VÉRIFICATIONS PRÉALABLES : les 5 fichiers du paquet présents dans /home/z/c2-r2-20261014/ (bundle 118 557 956 octets) ; route src/app/api/c2-transfer/route.ts intacte (whitelist v2, 5 empreintes).
+- RELANCE (tool call unique, 2026-10-14) : pkill résidus → setsid nohup bun run dev (NODE_OPTIONS max-old-space 1536 Mo, plafond anti-OOM) → canal PRÊT en ~2 s (HTTP 200).
+- RE-VÉRIFICATION COMPLÈTE DANS LE MÊME TOOL CALL : HEAD bundle = 200 + content-length 118557956 + x-c2-sha256 dc4639130a6eb11622c5727e01b2c21bb63c3ccecb455e22554946be38571b3c · aller-retour GET ×5 → cmp OCTET-POUR-OCTET IDENTIQUE ×5 · SHA-256 retéléchargés ×5 = empreintes du paquet ×5 · index HTML title « C2-R2 — transfert du candidat vers Windows » · port 3000 LISTEN confirmé.
+- Consigne (re)donnée au propriétaire : ouvrir l'aperçu immédiatement après la relance ; si la page ne s'affiche pas (reaper éventuel entre-temps), répondre « relance » pour une nouvelle remontée instantanée du canal, puis télécharger sans attendre ; rappel vérification Get-FileHash/sha256sum sur Windows avant toute utilisation.
+
+Stage Summary:
+- Canal /api/c2-transfer REMIS EN SERVICE et re-validé de bout en bout (5/5 identiques, empreintes conformes) — paquet et route strictement intouchés, aucune opération Git, aucune écriture base, aucun build, C2 toujours NON déclarée validée. Protocole opérationnel confirmé : la disponibilité du canal est transitoire (reaper sandbox) ; toute indisponibilité se traite par un simple « relance » du propriétaire suivie d'un téléchargement immédiat.
