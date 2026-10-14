@@ -3590,3 +3590,20 @@ Work Log:
 
 Stage Summary:
 - Diagnostic run #2 clos : Bun résolu (1.3.14 installé côté Windows) ; seul le contrôle tar de v2 est structurellement impossible sous Windows (preuve croisée Linux reproduite ce jour). v3 portable TESTÉE exit 0 en clone neuf, livrée au propriétaire (SHA 500a9a46…95ee). Prochain jalon : sortie v3 Windows — EXIT=0 ⇒ GO build + 8 smoke + preuves c2-01…c2-13 + c2-build-windows-R2.json ; verdict C2 ensuite, sur preuves uniquement.
+
+---
+Task ID: C2-R2-PRECTL-V3-RUN1
+Agent: orchestrateur (propriétaire 2026-10-14 19:34 : première exécution de c2-r2-precontroles-v3.sh sur Windows — sortie complète transmise, EXIT=2, cause unique = bun absent du PATH de session)
+
+Task: Analyser le run v3 Windows (intégrité du fichier livré, étapes PASS, cause de l'exit 2) et livrer le bloc correctif minimal — sans toucher candidat/bases, sans simuler Windows, GO build restant décision propriétaire.
+
+Work Log:
+- INTÉGRITÉ LIVRAISON CONFIRMÉE : sha256sum côté Windows = 500a9a463c9ab7a1a3ffd465522a782a3f8bc10e432e0cfc9245be20041895ee EXACT → script sur disque identique octet à octet à la version testée sandbox ; les parasites à l'écran pendant le collage ([200~…, texte mélangé) sont purement cosmétiques (écho terminal), le heredoc a bien écrit le fichier.
+- PREUVE DÉCISIVE DÉSORMAIS CÔTÉ WINDOWS : étapes 1-4 toutes PASS — checkout 13810b7f… exact · arbre propre · hash HEAD exact · hash d'objet arbre e47fff8e1af5a42110b6a0e26e70d31332a2260d = attendu (portable). Identité du candidat sur la machine Windows prouvée au niveau le plus fort (commit + arbre). Empreinte tar f2ddb60e…d4f902 = exactement la valeur prédite, documentée [INFO] non bloquante (doc 24 « documenter les deux empreintes ») — cause artefact de conteneur définitivement instruite.
+- SEUL ÉCART RESTANT : « bun: ABSENT (PATH ?) » en tête de run → étape 5 FAIL ×2 « bunx: command not found » (exit 127) = bunx introuvable dans CETTE fenêtre Git Bash (session ouverte avant l'installation ; l'export PATH d'hier ne vit que dans sa session) — PAS un drift DB. Le garde-fou fail-closed a fonctionné (EXIT=2, aucun build).
+- BLOC CORRECTIF LIVRÉ (même fenêtre) : cd · export PATH="$HOME/.bun/bin:$PATH" · bun --version (attendu 1.3.14, sinon STOP et signalement) · persistance .bashrc idempotente (grep -q '.bun/bin' || echo >> ~/.bashrc) pour les sessions futures (indispensable au build) · sondage rustc/cargo --version (détection précoce toolchain Rust avant le build) · relance v3 complète (gate = EXIT=0 sur une exécution unique). Résultat attendu : 1er bunx = téléchargement CLI 1-2 min · « No difference detected. » ×2 · EXIT=0.
+- SÉQUENCE BUILD PRÉ-TRANSMISE (enchaînement sans aller-retour si EXIT=0) : cd ~ PUIS mv du clone vers ~/Desktop/c2-r2 (Windows interdit de renommer un dossier qui est le cwd du shell — d'où le cd ~ d'abord ; chemin sans espace = recommandation déjà consignée) · cd ~/Desktop/c2-r2 · bun install · bun run tauri build · installation + 8 smoke selon compagnon · preuves c2-01…c2-13 + c2-build-windows-R2.json complété → verdict C2 sur preuves uniquement.
+- Red lines : 0 modification candidat/tags/bases · 0 build/simulation Windows · C2 NON validée (gate v3 pas encore vert côté Windows).
+
+Stage Summary:
+- v3 a rempli son office dès le premier run : intégrité de livraison prouvée (SHA exact), identité candidat prouvée côté Windows (commit + arbre, portables), écart isolé sur l'unique cause bun/PATH (127). Correctif minimal livré (export PATH + persistance .bashrc + relance) ; toolchain Rust sondée au même tour pour anticiper le build. Prochain jalon : relance v3 → EXIT=0 attendu ⇒ build Windows (doc 24 §3) + 8 smoke + preuves ; verdict C2 ensuite, sur preuves uniquement.
