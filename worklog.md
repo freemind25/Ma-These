@@ -3541,3 +3541,18 @@ Work Log:
 
 Stage Summary:
 - PAQUET C2-R2 COMPLET (5/5) DISPONIBLE SUR LE REPO PRIVÉ TEMPORAIRE du propriétaire : https://github.com/freemind25/c2-transfert-temp/releases/tag/c2-r2-20261014 — intégrité prouvée par aller-retour 5/5. Restant : téléchargement + vérification locale du propriétaire → nettoyage GitHub (repo + token) → désactivation de la route /api/c2-transfer (404) → exécution C2-R2 sur Windows selon doc 24 + compagnon v2.
+
+---
+Task ID: C2-R2-CLOTURE-CANAL
+Agent: orchestrateur (propriétaire 2026-10-14 : confirmation explicite « 5/5 empreintes conformes, intégrité bundle PASS, clone de vérification arbre propre » — les 5 fichiers sont donc entre ses mains ; déclenchement de la clôture convenue)
+
+Task: Clôturer les deux canaux de transfert désormais inutiles — ① release GitHub du repo temporaire (le bundle ne doit pas rester téléchargeable après confirmation), ② route /api/c2-transfer du sandbox (directive propriétaire : désactivation + vérification 404 après confirmation de téléchargement) — sans toucher au candidat, aux tags, aux bases ni aux red lines.
+
+Work Log:
+- A. RELEASE GITHUB SUPPRIMÉE (token toujours via env, jamais écrit) : DELETE /releases/412992695 → HTTP 204 ; GET de contrôle → HTTP 404 ; liste des releases du repo temporaire → 0 restante. Les 5 assets (dont le bundle 118 557 956 octets) ne sont plus téléchargeables depuis GitHub. Le propriétaire reste seul habilité à SUPPRIMER le repo (permission Administration absente du token, voulu) et à RÉVOQUER le token — rappel immédiat fait.
+- B. ROUTE /api/c2-transfer DÉSACTIVÉE (directive propriétaire exécutée) : suppression du dossier src/app/api/c2-transfer/ ; rg « c2-transfer » dans src → plus AUCUNE référence ; relance serveur (setsid + plafond mémoire 1536 Mo) → prêt en ~3 s, GET / → 200 (serveur sain) ; vérifications : GET /api/c2-transfer → 404 · GET /api/c2-transfer?file=candidat-r2-13810b7.bundle → 404 · HEAD /api/c2-transfer → 404. Le canal HTTP sandbox est mort et mort définitif.
+- RÔLES RÉANCRÉS (réponse au message du propriétaire contenant une inversion pronominale) : l'exécution des précontrôles C2 incombe AU PROPRIÉTAIRE sur SA machine Windows (Git Bash) — le sandbox Dev n'a ni Rust/MSVC ni affichage graphique (env-releve-blocage.txt) et simuler un build Windows sous Linux est une red line. Le Dev (moi) reste en charge du diagnostic en cas d'échec (sortie complète à transmettre, aucun correctif à la main des deux côtés avant décision).
+- Red lines : 0 push origin · 0 modification candidat/tags/bases · 0 build/simulation Windows · C2 NON déclarée validée. Résidus d'arbre après clôture : .zscripts/c2gh-upload.sh (sans secret, conservé pour traçabilité) + le présent append.
+
+Stage Summary:
+- LES DEUX CANAUX DE TRANSFERT SONT CLÔTURÉS ET VÉRIFIÉS : release GitHub supprimée (404, 0 restante) et route sandbox désactivée (404 ×3 avec serveur sain). Le paquet C2-R2 v2 est livré, confirmé et vérifié 5/5 par le propriétaire sur Windows. État : ballon dans le camp du propriétaire — exécuter c2-r2-precontroles-v2.sh en Git Bash sur le clone du bundle, transmettre la sortie complète ; TOUS PASS exit 0 → build doc 24 §3 ; FAIL exit 2 → arrêt + diagnostic Dev. C2 toujours NON validée.
