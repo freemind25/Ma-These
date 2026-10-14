@@ -3607,3 +3607,20 @@ Work Log:
 
 Stage Summary:
 - v3 a rempli son office dès le premier run : intégrité de livraison prouvée (SHA exact), identité candidat prouvée côté Windows (commit + arbre, portables), écart isolé sur l'unique cause bun/PATH (127). Correctif minimal livré (export PATH + persistance .bashrc + relance) ; toolchain Rust sondée au même tour pour anticiper le build. Prochain jalon : relance v3 → EXIT=0 attendu ⇒ build Windows (doc 24 §3) + 8 smoke + preuves ; verdict C2 ensuite, sur preuves uniquement.
+
+---
+Task ID: C2-R2-PRECTL-V3-RUN2
+Agent: orchestrateur (propriétaire 2026-10-14 19:44 : relance v3 après export PATH — sortie complète transmise, EXIT=2, cause unique réduite à bunx.exe absent)
+
+Task: Diagnostiquer le paradoxe « bun trouvé / bunx introuvable dans la même session » et livrer le correctif minimal — sans modifier le script v3 testé (SHA 500a9a46…), sans toucher candidat/bases, sans simuler Windows.
+
+Work Log:
+- RUN #3 WINDOWS (v3, 19:44:39) : bun 1.3.14 OK après export PATH · rustc 1.97.0 + cargo 1.97.0 PRÉSENTS (toolchain Rust prête pour le build) · étapes 1-4 toutes PASS à nouveau (checkout exact · arbre propre · HEAD exact · arbre e47fff8e… exact ; tar f2ddb60e… [INFO] documenté) · étape 5 FAIL ×2 « bunx: command not found » (127) · EXIT=2 fail-closed correct.
+- DIAGNOSTIC : bun.exe est trouvé dans ~/.bun/bin mais bunx ABSENT → il manque UNIQUEMENT le fichier bunx.exe dans ~/.bun/bin (installation partielle, cohérente avec l'install PowerShell initiale collée de façon manglée). PAS un drift DB.
+- PREUVE SANDBOX (bun 1.3.14, même version) : layout officiel = bunx lien vers bun (/usr/local/bin/bunx -> /usr/local/bin/bun) ; test d'une COPIE de bun renommée bunx → « bunx --version » affiche 1.3.14 (exit 0) et « bunx prisma@6.19.2 --version » résout prisma 6.19.2 — le comportement bunx est déclenché par le nom d'invocation (argv[0]). Correctif sûr : cp bun.exe bunx.exe.
+- BLOC CORRECTIF LIVRÉ (même fenêtre, script v3 sur disque INTACT — SHA inchangé) : cd · export PATH · command -v bun (résolution visible) · ls -la ~/.bun/bin (état du dossier, trace) · cp "$HOME/.bun/bin/bun.exe" "$HOME/.bun/bin/bunx.exe" · bunx --version (attendu 1.3.14, sinon STOP) · relance v3. Attendu : téléchargement CLI prisma au 1er appel (1-2 min) · « No difference detected. » ×2 · EXIT=0.
+- SÉQUENCE BUILD RÉ-TRANSMISE (enchaînement si EXIT=0, cd ~ obligatoire avant mv — Windows refuse de renommer le cwd du shell) : cd ~ · mv clone → ~/Desktop/c2-r2 (chemin sans espace) · cd · bun install · bun run tauri build · installation + 8 smoke selon compagnon · preuves c2-01…c2-13 + c2-build-windows-R2.json → verdict C2 sur preuves uniquement.
+- Red lines : 0 modification candidat/tags/bases/script v3 · 0 build/simulation Windows · C2 NON validée.
+
+Stage Summary:
+- Écart du run #3 isolé sur un seul fichier manquant (bunx.exe) ; correctif = copie locale bun.exe→bunx.exe, prouvée équivalente en sandbox sur la même version de bun (1.3.14). Le gate v3 reste l'artefact testé octet pour octet. Toolchain Rust côté Windows confirmée présente (1.97.0). Prochain jalon : relance v3 → EXIT=0 attendu ⇒ build Windows + 8 smoke + preuves ; verdict C2 ensuite, sur preuves uniquement.
