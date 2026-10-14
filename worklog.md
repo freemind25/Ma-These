@@ -3524,3 +3524,20 @@ Work Log:
 
 Stage Summary:
 - Bascule actée vers livraison hors-aperçu : 4/5 fichiers remis via chat (octets exacts + empreintes), bundle en attente du GO propriétaire (repo privé + token). Paquet /home/z/c2-r2-20261014/ et route /api/c2-transfer intacts.
+
+---
+Task ID: C2-TRANSFER-GH
+Agent: orchestrateur (propriétaire 2026-10-14 : réception du token fine-grained + repo https://github.com/freemind25/c2-transfert-temp — GO explicite du propriétaire pour la voie GitHub privée)
+
+Task: Déposer les 5 fichiers du paquet C2-R2 en assets de release sur le repo GitHub PRIVÉ temporaire du propriétaire, avec preuve d'intégrité de bout en bout, sans toucher au projet ni aux red lines.
+
+Work Log:
+- SCRIPT /home/z/.zscripts/c2gh-upload.sh (SANS secret) : token reçu UNIQUEMENT par variable d'environnement C2GH_TOKEN dans la ligne de commande du tool call — jamais écrit sur disque, jamais affiché en sortie, jamais consigné ici ni dans aucun log. Script conservé (idempotent, réutilisable en cas de reprise).
+- GARDE-FOUS EXÉCUTÉS : ① contrôle des 5 originaux avant upload (SHA-256 ×5 = valeurs du paquet, dont bundle dc463913…b3c) ; ② repo vérifié « private: True » + droit push — arrêt immédiat prévu si public ; ③ projet Git local intact (aucune opération git — tout passe par l'API GitHub sur le repo temporaire).
+- OPÉRATIONS GITHUB (repo freemind25/c2-transfert-temp) : README initial commité (17df45f73b11) pour permettre la release sur repo vide ; release « Paquet C2-R2 (2026-10-14) » créée (tag c2-r2-20261014, id 412992695) ; 5 assets uploadés (petits d'abord, bundle en dernier) — états « uploaded », tailles EXACTES : script 3337 · gabarit JSON 3451 · relevé 792 · compagnon 7995 · bundle 118 557 956 octets. Durées : bundle 12 s up / 15 s down.
+- PREUVE D'INTÉGRITÉ BOUT EN BOUT : re-téléchargement complet des 5 assets depuis GitHub + sha256sum -c → CONFORME 5/5 (bundle dc4639130a6eb11622c5727e01b2c21bb63c3ccecb455e22554946be38571b3c · script 770916065b3a…7a40 · compagnon 6b01d75e7842…b21a · gabarit 0ac46dc575a1…5ee1 · relevé 68cb974ad8ba…23bf). Répertoire de contrôle supprimé après usage.
+- SÉCURITÉ À RAPPELER AU PROPRIÉTAIRE : télécharger depuis la release → Get-FileHash ×5 → SUPPRIMER le repo + RÉVOQUER le token dès vérification. Le token n'apparaît dans aucun fichier du sandbox ; il figure uniquement dans l'historique de chat, d'où la révocation rapide.
+- Red lines : 0 push vers origin (freemind25/ThesisFrame intouché) · 0 modification candidat/tags/bases/bundle · 0 build · C2 NON déclarée validée · route /api/c2-transfer toujours active en attendant la confirmation de téléchargement du propriétaire, puis suppression du dossier route + vérification 404 (conforme à la directive initiale).
+
+Stage Summary:
+- PAQUET C2-R2 COMPLET (5/5) DISPONIBLE SUR LE REPO PRIVÉ TEMPORAIRE du propriétaire : https://github.com/freemind25/c2-transfert-temp/releases/tag/c2-r2-20261014 — intégrité prouvée par aller-retour 5/5. Restant : téléchargement + vérification locale du propriétaire → nettoyage GitHub (repo + token) → désactivation de la route /api/c2-transfer (404) → exécution C2-R2 sur Windows selon doc 24 + compagnon v2.
