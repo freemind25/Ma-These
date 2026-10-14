@@ -6,6 +6,12 @@
  * /home/z/c2-r2-20261014/ — sans SSH, sans accès au système de
  * fichiers interne. Patron répliqué de /api/secours-download (vague 50).
  *
+ * RÉVISION GO v2 (2026-10-14, décision propriétaire) : le script de
+ * pré-contrôles v1 est remplacé par c2-r2-precontroles-v2.sh (CLI
+ * Prisma épinglée 6.19.2 — évite le faux-FAIL d'une CLI non épinglée
+ * dans un clone nu) et le compagnon d'exécution est mis à jour en
+ * conséquence. Les 3 autres fichiers du paquet sont inchangés.
+ *
  * Garanties :
  * - LECTURE PURE : les octets sont diffusés à la volée depuis les
  *   originaux (createReadStream). Aucune copie, aucun déplacement,
@@ -52,18 +58,18 @@ const WHITELIST: TransferEntry[] = [
     role: "Transfert du candidat R2 13810b7 (Ma Thèse 1.10.9) — historique complet + 2 tags annotés R2. NE JAMAIS BUILDER sur e109b82 (commit documentaire).",
   },
   {
-    name: "c2-r2-precontroles.sh",
-    path: `${BASE_DIR}/c2-r2-precontroles.sh`,
-    sha256: "34954997271ebcb7f39c445eb28595d1fae230b86ca823f2ef7b42804822ac38",
+    name: "c2-r2-precontroles-v2.sh",
+    path: `${BASE_DIR}/c2-r2-precontroles-v2.sh`,
+    sha256: "770916065b3a7f71ddca36e98e181a09e99ef7e5c8eaf93528e22793a3ed7a40",
     contentType: "text/x-shellscript; charset=utf-8",
-    role: "Pré-contrôles §2 du doc 24 automatisés (checkout + identité + drift DB, arrêt sur écart) — à exécuter en Git Bash APRÈS le clone du bundle. Aucun build tant que ce n'est pas tout PASS.",
+    role: "Pré-contrôles §2 du doc 24 automatisés (checkout + identité + drift DB, arrêt sur écart) — v2 GO propriétaire 2026-10-14 : CLI Prisma épinglée 6.19.2 (bunx prisma@6.19.2). À exécuter en Git Bash APRÈS le clone du bundle. Aucun build tant que ce n'est pas tout PASS.",
   },
   {
     name: "C2-R2-compagnon-execution.md",
     path: `${BASE_DIR}/C2-R2-compagnon-execution.md`,
-    sha256: "2a4481840591ad5bb3a4ac70284a96bdcca8e4d43af11f99a2daf9d275004849",
+    sha256: "6b01d75e7842c62574643f99614fe75d96d307c4706ef9183c84c64ce52db21a",
     contentType: "text/markdown; charset=utf-8",
-    role: "Compagnon d'exécution C2-R2 — substitutions par rapport au doc 24 + valeurs CSP/capabilities + rappels critiques.",
+    role: "Compagnon d'exécution C2-R2 (révision GO v2) — substitutions par rapport au doc 24 + valeurs CSP/capabilities + empreintes des 5 fichiers + rappels critiques.",
   },
   {
     name: "c2-build-windows-R2.json",
@@ -175,8 +181,11 @@ sha256sum candidat-r2-13810b7.bundle
   <pre>git clone candidat-r2-13810b7.bundle c2-r2
 # Le message « unable to checkout » est ATTENDU (bundle sans HEAD) — sans effet.
 cd c2-r2
-bash ../c2-r2-precontroles.sh</pre>
+bash ../c2-r2-precontroles-v2.sh</pre>
   <p>
+    Script <strong>v2</strong> (GO propriétaire 2026-10-14 — ne pas utiliser une v1 éventuellement encore présente) :
+    la CLI Prisma est <strong>épinglée à <code>6.19.2</code></strong> (<code>bunx prisma@6.19.2</code>), version résolue du
+    pin candidat — sans épinglage, un clone nu résoudrait une CLI 8.x incompatible et l'étape 5 échouerait à tort.
     Le script affiche son propre bilan : arbre propre · <code>HEAD</code> = <code>13810b7…</code> exact ·
     empreinte d'arbre = <code>8f6b4ea335f5ff833db34b156753b7dcf5b371a8945d03d10a3345f89b84f2a3</code> ·
     drift DB exit 0 ×2 (<code>db/custom.db</code>, <code>db/urbanisme-test.db</code>).
