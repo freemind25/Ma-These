@@ -16,6 +16,24 @@ const PALETTE = [
   { role: "Tagline — texte secondaire", hex: "#5B5B72" },
 ];
 
+const PALETTE_V3 = [
+  { role: "Orange — signature chaude", hex: "#FF6B35" },
+  { role: "Pêche — transition douce", hex: "#F7C59F" },
+  { role: "Crème — fonds tuile/reversed", hex: "#F0EFD2" },
+  { role: "Bleu nuit — encre, wordmark « Ma », mono", hex: "#014378" },
+  { role: "Bleu — corps du dégradé, tagline", hex: "#1A659D" },
+];
+
+const FILES_V3 = [
+  { file: "symbol-color-v3.svg", usage: "Défaut v3 — dégradé bleu nuit→bleu→orange→pêche", img: "/logos/symbol-color-v3.svg", dark: false },
+  { file: "symbol-mono-v3.svg", usage: "Une couleur (#014378) — impression, gravure", img: "/logos/symbol-mono-v3.svg", dark: false },
+  { file: "symbol-reversed-v3.svg", usage: "Fond sombre — crème, trous réels", img: "/logos/symbol-reversed-v3.svg", dark: true },
+  { file: "symbol-color-small-v3.svg", usage: "< 48 px — détails agrandis, 2 lignes de doc", img: "/logos/symbol-color-small-v3.svg", dark: false },
+  { file: "lockup-v3.svg", usage: "Horizontal + tagline + crédit « Designed by M.SADI »", img: "/logos/lockup-v3.svg", dark: false },
+  { file: "lockup-on-dark-v3.svg", usage: "Lockup sombre + crédit (pêche)", img: "/logos/lockup-on-dark-v3.svg", dark: true },
+  { file: "tile-v3.svg", usage: "Icône app — tuile crème r=58/256 + symbole 74 %", img: "/logos/tile-v3.svg", dark: false },
+];
+
 const FILES = [
   { file: "symbol-color.svg", usage: "Défaut — dégradé marine→violet→corail→orange", img: "/logos/symbol-color.svg", dark: false },
   { file: "symbol-mono.svg", usage: "Une couleur (#1C2267) — impression, gravure", img: "/logos/symbol-mono.svg", dark: false },
@@ -112,10 +130,101 @@ export function LogoShowcase() {
           )}
         </section>
 
+        {/* ESSAI V3 — PALETTE ORANGE & BLEU + CRÉDIT */}
+        <section className="space-y-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-xl font-semibold tracking-tight">Essai v3 — palette « Orange &amp; Bleu »</h2>
+              <span className="rounded-full bg-[#FF6B35]/10 text-[#E85320] text-xs font-medium px-3 py-1 border border-[#FF6B35]/30">proposition</span>
+            </div>
+            <p className={`mt-1 text-sm ${sub}`}>
+              Géométrie inchangée (équité conservée) · palette extraite de votre image : #FF6B35 · #F7C59F · #F0EFD2 · #014378 · #1A659D · crédit <strong>« Designed by M.SADI »</strong> vectorisé sous la tagline.
+            </p>
+          </div>
+
+          {/* Comparaison v2 vs v3 */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className={`rounded-xl border p-4 ${cardBg}`}>
+              <p className={`text-xs font-semibold uppercase tracking-wide mb-3 ${sub}`}>v2 — actuelle (marine → violet → corail → orange)</p>
+              <div className="rounded-lg bg-white border border-zinc-100 flex items-center justify-center h-52">
+                <img src="/logos/symbol-color.svg" alt="Symbole v2" className="h-40 w-40" />
+              </div>
+            </div>
+            <div className="rounded-xl border-2 border-[#FF6B35]/50 p-4 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide mb-3 text-[#014378]">v3 — proposition (bleu nuit → bleu → orange → pêche)</p>
+              <div className="rounded-lg bg-white border border-zinc-100 flex items-center justify-center h-52">
+                <img src="/logos/symbol-color-v3.svg" alt="Symbole v3" className="h-40 w-40" />
+              </div>
+            </div>
+          </div>
+
+          {/* Lockup v3 avec crédit */}
+          <div className="rounded-xl border-2 border-[#FF6B35]/50 p-4 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#014378]">Lockup v3 avec crédit « Designed by M.SADI »</p>
+            <div className="rounded-lg bg-white border border-zinc-100 flex items-center justify-center py-8 px-4">
+              <img src="/logos/lockup-v3.svg" alt="Lockup v3 avec crédit" className="w-full max-w-2xl h-auto" />
+            </div>
+            <div className="rounded-lg bg-[#0B0B14] flex items-center justify-center py-8 px-4">
+              <img src="/logos/lockup-on-dark-v3.svg" alt="Lockup sombre v3 avec crédit" className="w-full max-w-2xl h-auto" />
+            </div>
+            <p className={`text-xs ${sub}`}>Crédit vectorisé (DejaVu Sans, contours réels — pas de police live), taille ≈ 11 px sous la tagline, couleur encre (#014378) sur clair / pêche (#F7C59F) sur sombre.</p>
+          </div>
+
+          {/* Fichiers v3 */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {FILES_V3.map((f) => (
+              <div key={f.file} className={`rounded-xl border p-4 flex flex-col gap-3 ${cardBg}`}>
+                <div className={`h-36 rounded-lg flex items-center justify-center overflow-hidden ${f.dark ? "bg-[#0B0B14]" : "bg-white border border-zinc-100"}`}>
+                  <img src={f.img} alt={f.file} className="max-h-28 max-w-[85%] object-contain" />
+                </div>
+                <div className="space-y-1">
+                  <code className="text-xs font-semibold">{f.file}</code>
+                  <p className={`text-xs leading-relaxed ${sub}`}>{f.usage}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Échelle v3 */}
+          <div className={`rounded-xl border p-6 ${cardBg}`}>
+            <p className={`text-xs font-semibold uppercase tracking-wide mb-4 ${sub}`}>Échelle v3 — tuile crème &amp; symbole (rendus exacts)</p>
+            <div className="flex items-end justify-center gap-6 sm:gap-10 flex-wrap">
+              {LADDER.map((s) => (
+                <div key={`t3-${s}`} className="flex flex-col items-center gap-2">
+                  <img src={`/logos/sizes-v3/tile-${s}.png`} width={s} height={s} alt={`Tuile v3 ${s} px`} style={{ width: s, height: s }} />
+                  <span className={`text-[11px] font-mono ${sub}`}>{s} px</span>
+                </div>
+              ))}
+            </div>
+            <div className={`my-6 border-t ${dark ? "border-white/10" : "border-zinc-200"}`} />
+            <div className="flex items-end justify-center gap-6 sm:gap-10 flex-wrap">
+              {LADDER.map((s) => (
+                <div key={`s3-${s}`} className="flex flex-col items-center gap-2">
+                  <img src={`/logos/sizes-v3/symbol-${s}.png`} width={s} height={s} alt={`Symbole v3 ${s} px`} style={{ width: s, height: s }} />
+                  <span className={`text-[11px] font-mono ${sub}`}>{s} px</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Palette v3 */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            {PALETTE_V3.map((c) => (
+              <div key={c.hex} className={`rounded-xl border overflow-hidden ${cardBg}`}>
+                <div className="h-16" style={{ backgroundColor: c.hex }} />
+                <div className="p-3 space-y-0.5">
+                  <code className="text-xs font-semibold">{c.hex}</code>
+                  <p className={`text-[11px] leading-snug ${sub}`}>{c.role}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* LES 7 FICHIERS */}
         <section className="space-y-5">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Les 7 fichiers de la charte</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Rappel — les 7 fichiers de la charte v2 actuelle</h2>
             <p className={`mt-1 text-sm ${sub}`}>Chaque variante a un usage précis — master vectoriel unique : <code className="text-xs">symbol-color.svg</code>.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -222,10 +331,10 @@ export function LogoShowcase() {
           </div>
         </section>
 
-        {/* PALETTE */}
+        {/* PALETTE v2 */}
         <section className="space-y-5">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Palette</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Palette v2 actuelle</h2>
             <p className={`mt-1 text-sm ${sub}`}>Équité de la marque conservée — aucun hors-palette autorisé.</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
