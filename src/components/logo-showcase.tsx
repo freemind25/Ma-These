@@ -72,8 +72,8 @@ export function LogoShowcase() {
   const cardBg = dark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200";
   const sub = dark ? "text-zinc-400" : "text-zinc-500";
 
-  const heroSymbol = dark ? "/logos/symbol-reversed.svg" : "/logos/symbol-color.svg";
-  const heroLockup = dark ? "/logos/lockup-on-dark.svg" : "/logos/lockup.svg";
+  const heroSymbol = dark ? "/logos/symbol-reversed-v3.svg" : "/logos/symbol-color-v3.svg";
+  const heroLockup = dark ? "/logos/lockup-on-dark-v3.svg" : "/logos/lockup-v3.svg";
 
   return (
     <div className={`${bg} min-h-screen flex flex-col transition-colors duration-300`}>
@@ -81,7 +81,7 @@ export function LogoShowcase() {
       <header className="sticky top-0 z-20 backdrop-blur-md bg-inherit/80 border-b border-inherit">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <img src="/logos/symbol-color.svg" alt="Symbole Ma Thèse" className="h-7 w-7 shrink-0" />
+            <img src="/logos/symbol-color-v3.svg" alt="Symbole Ma Thèse" className="h-7 w-7 shrink-0" />
             <span className="font-semibold tracking-tight truncate">
               Ma Thèse <span className="opacity-50 font-normal">— planche de logos</span>
             </span>
@@ -135,7 +135,7 @@ export function LogoShowcase() {
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-xl font-semibold tracking-tight">Essai v3 — palette « Orange &amp; Bleu »</h2>
-              <span className="rounded-full bg-[#FF6B35]/10 text-[#E85320] text-xs font-medium px-3 py-1 border border-[#FF6B35]/30">proposition</span>
+              <span className="rounded-full bg-emerald-500/10 text-emerald-600 text-xs font-medium px-3 py-1 border border-emerald-500/30">✓ adoptée — charte officielle</span>
             </div>
             <p className={`mt-1 text-sm ${sub}`}>
               Géométrie inchangée (équité conservée) · palette extraite de votre image : #FF6B35 · #F7C59F · #F0EFD2 · #014378 · #1A659D · crédit <strong>« Designed by M.SADI »</strong> vectorisé sous la tagline.
@@ -224,7 +224,7 @@ export function LogoShowcase() {
         {/* LES 7 FICHIERS */}
         <section className="space-y-5">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Rappel — les 7 fichiers de la charte v2 actuelle</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Historique — les 7 fichiers de la charte v2 (remplacés)</h2>
             <p className={`mt-1 text-sm ${sub}`}>Chaque variante a un usage précis — master vectoriel unique : <code className="text-xs">symbol-color.svg</code>.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -323,8 +323,8 @@ export function LogoShowcase() {
             <div className={`rounded-xl border p-4 ${cardBg}`}>
               <p className={`text-xs font-semibold uppercase tracking-wide mb-3 ${sub}`}>En-tête d&apos;application · lockup 120 px min</p>
               <div className="rounded-lg bg-white border border-zinc-200 px-4 py-3 flex items-center gap-3">
-                <img src="/logos/symbol-color.svg" alt="symbole" className="h-8 w-8" />
-                <span className="text-lg font-bold text-[#1C2267]">Ma<span className="bg-gradient-to-r from-[#6D3FC4] to-[#F0526E] bg-clip-text text-transparent">Thèse</span></span>
+                <img src="/logos/symbol-color-v3.svg" alt="symbole" className="h-8 w-8" />
+                <span className="text-lg font-bold text-[#014378]">Ma<span className="bg-gradient-to-r from-[#1A659D] to-[#FF6B35] bg-clip-text text-transparent">Thèse</span></span>
                 <span className="ml-auto text-[10px] text-zinc-400 hidden sm:inline">1.10.21</span>
               </div>
             </div>
@@ -334,7 +334,7 @@ export function LogoShowcase() {
         {/* PALETTE v2 */}
         <section className="space-y-5">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight">Palette v2 actuelle</h2>
+            <h2 className="text-xl font-semibold tracking-tight">Palette v2 (historique)</h2>
             <p className={`mt-1 text-sm ${sub}`}>Équité de la marque conservée — aucun hors-palette autorisé.</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -393,8 +393,8 @@ export function LogoShowcase() {
       <footer className={`mt-auto border-t ${dark ? "border-white/10" : "border-zinc-200"}`}>
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2">
-            <img src="/logos/symbol-color.svg" alt="" className="h-5 w-5" aria-hidden />
-            <span className={sub}>Ma Thèse — charte v2 · générée selon le protocole logo-design-skill</span>
+            <img src="/logos/symbol-color-v3.svg" alt="" className="h-5 w-5" aria-hidden />
+            <span className={sub}>Ma Thèse — charte v3 « Orange &amp; Bleu » adoptée · crédit Designed by M.SADI</span>
           </div>
           <span className={sub}>v1.10.21 · branch fix/c2-ecarts</span>
         </div>
