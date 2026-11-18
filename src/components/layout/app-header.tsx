@@ -50,6 +50,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { DatalabConfigDialog } from "./datalab-config-dialog";
 import { toast } from "sonner";
 import {
   type AiProviderId,
@@ -65,6 +66,7 @@ import {
 } from "@/lib/ai/ai-types";
 import { UsageGuideDialog } from "./usage-guide-dialog";
 import { AboutDialog } from "./about-dialog";
+import { AppUpdateDialog } from "./app-update-dialog";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 
 // ═══════════════════════════════════════════════════
@@ -582,6 +584,22 @@ function AiConfigDialog({
             </div>
           )}
 
+          {config.provider === "codecraftapi" && (
+            <div className="rounded-lg border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50 dark:bg-emerald-950/20 p-3 text-[11px] text-emerald-800 dark:text-emerald-300 space-y-1">
+              <p className="font-semibold">CodeCraft API — Multi-modèles (compatible OpenAI)</p>
+              <p>
+                Créez et copiez votre clé sur{" "}
+                <a href="https://codecraftapi.com/dashboard/api-keys" target="_blank" rel="noopener" className="underline hover:text-emerald-600">
+                  codecraftapi.com/dashboard/api-keys
+                </a>{" "}
+                puis collez-la ci-dessous.
+              </p>
+              <p>
+                • <span className="font-medium">Modèles</span> : la liste se charge automatiquement depuis votre compte dès que la clé est saisie.
+              </p>
+            </div>
+          )}
+
           {config.provider === "mistral" && (
             <div className="rounded-lg border border-sky-200 dark:border-sky-800/50 bg-sky-50 dark:bg-sky-950/20 p-3 text-[11px] text-sky-800 dark:text-sky-300 space-y-1">
               <p className="font-semibold">Mistral AI — Modèles IA français</p>
@@ -670,9 +688,25 @@ export function AppHeader() {
   const { currentView, aiProvider } = useAppStore();
   const currentNav = NAVIGATION_ITEMS.find((item) => item.id === currentView);
   const [configOpen, setConfigOpen] = useState(false);
+  const [datalabOpen, setDatalabOpen] = useState(false);
+  const [datalabHasKey, setDatalabHasKey] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+
+  // Statut clé Datalab (badge du menu Paramètres) — rafraîchi sur événement
+  useEffect(() => {
+    const load = () => {
+      fetch("/api/datalab/config")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => setDatalabHasKey(!!json?.data?.hasApiKey))
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener("datalab-config-changed", load);
+    return () => window.removeEventListener("datalab-config-changed", load);
+  }, []);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
@@ -728,6 +762,16 @@ export function AppHeader() {
               <Info className="h-4 w-4 mr-2" />
               À propos de Ma Thèse
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                setUpdateOpen(true);
+              }}
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Rechercher les mises à jour
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -755,6 +799,18 @@ export function AppHeader() {
               </Badge>
             </DropdownMenuItem>
             <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                setDatalabOpen(true);
+              }}
+            >
+              <KeyRound className="h-4 w-4 mr-2" />
+              Datalab (documents)
+              <Badge variant="outline" className="ml-auto text-[10px]">
+                {datalabHasKey ? "OK" : "—"}
+              </Badge>
+            </DropdownMenuItem>
+            <DropdownMenuItem
               onClick={() => {
                 const link = document.createElement("a");
                 link.href = "https://github.com/freemind25/Ma-These";
@@ -774,6 +830,9 @@ export function AppHeader() {
         <AiConfigDialog open={configOpen} onOpenChange={setConfigOpen} />
       </Dialog>
 
+      {/* Datalab Config Dialog — fournisseur documentaire (clé httpOnly) */}
+      <DatalabConfigDialog open={datalabOpen} onOpenChange={setDatalabOpen} />
+
       {/* Usage Guide Dialog */}
       <UsageGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
 
@@ -782,6 +841,9 @@ export function AppHeader() {
 
       {/* About Dialog */}
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+
+      {/* Update Dialog — Tauri updater v2 */}
+      <AppUpdateDialog open={updateOpen} onOpenChange={setUpdateOpen} />
     </header>
   );
 }

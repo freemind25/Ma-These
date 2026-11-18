@@ -1,9 +1,20 @@
 // ═══════════════════════════════════════════════════════════════
 // Ma Thèse — Citation Check API
-// Verifies citations against Crossref, OpenAlex, Semantic Scholar, DOAJ, PubMed
+// Vérifie les citations contre 9 registres : Crossref, OpenAlex,
+// Semantic Scholar, DOAJ, PubMed, DataCite (v1.10.16 — DOI de jeux de
+// données), BnF (v1.10.18 — catalogue national français : livres,
+// thèses, périodiques), Zenodo (v1.10.18 — dépôts open science) et
+// Europe PMC (v1.10.18 — biomédical, sur-ensemble de PubMed) ; enrichit
+// les citations avec DOI d'un statut d'accès ouvert Unpaywall (lien légal plein-texte).
 // ═══════════════════════════════════════════════════════════════
 
 import { NextRequest, NextResponse } from "next/server";
+import { lookupDataciteByDoi, searchDataciteByTitle } from "@/lib/scholarly/datacite";
+import { getOpenAccessStatus } from "@/lib/scholarly/unpaywall";
+import { searchBnf } from "@/lib/scholarly/bnf";
+import { lookupZenodoByDoi, searchZenodoByTitle } from "@/lib/scholarly/zenodo";
+import { lookupEuropePmcByDoi, searchEuropePmcByTitle } from "@/lib/scholarly/europepmc";
+import { verifyCitation, type SsFieldMismatch } from "@/lib/scholarly/scholar-sidekick";
 
 // ── Types ──
 
@@ -34,9 +45,41 @@ interface RegistryResult {
  latencyMs: number;
 }
 
+/**
+ * v1.10.23 — Anti-fabrication (Scholar Sidekick) : comparaison titre revendiqué
+ * ↔ titre résolu par le DOI, avec diff champ par champ.
+ */
+interface FabricationCheck {
+  verdict: "matched" | "mismatch" | "ambiguous" | "not_found";
+  confidence?: string;
+  claimedTitle?: string;
+  resolvedTitle?: string;
+  resolvedAuthors?: string[];
+  resolvedYear?: number;
+  resolvedJournal?: string;
+  url?: string;
+  mismatches?: SsFieldMismatch[];
+  error?: string;
+}
+
 interface CitationCheckResult {
  citation: ParsedCitation;
  results: RegistryResult[];
+ /**
+  * v1.10.23 — Anti-fabrication (Scholar Sidekick) : compare le titre revendiqué
+  * au titre réellement résolu par le DOI — attrape le pattern « DOI réel +
+  * titre inventé » (Topaz et al., Lancet 2026), invisible pour un simple test
+  * d'existence du DOI.
+  */
+ fabrication?: FabricationCheck;
+ /** Enrichissement Unpaywall (v1.10.16) — présent si la citation porte un DOI */
+ oa?: {
+   isOa: boolean;
+   oaStatus?: string;
+   bestOaUrl?: string;
+   bestOaUrlForPdf?: string;
+   journal?: string;
+ };
  verdict: "verified" | "unverified" | "retracted" | "mismatch" | "error";
  summary: string;
 }
@@ -329,11 +372,135 @@ async function checkPubMed(citation: ParsedCitation): Promise<RegistryResult> {
   }
 }
 
+async function checkDatacite(citation: ParsedCitation): Promise<RegistryResult> {
+  const start = Date.now();
+  try {
+    if (!citation.doi && !citation.title) {
+      return { registry: "DataCite", found: false, error: "No title or DOI", latencyMs: 0 };
+    }
+
+    // DOI d'abord (cas le plus précis), titre ensuite
+    let work = citation.doi ? await lookupDataciteByDoi(citation.doi) : null;
+    if (!work && citation.title) {
+      const candidates = await searchDataciteByTitle(citation.title, 1);
+      work = candidates[0] ?? null;
+    }
+
+    if (!work) {
+      return { registry: "DataCite", found: false, error: "Non indexé dans DataCite", latencyMs: Date.now() - start };
+    }
+
+    return {
+      registry: "DataCite",
+      found: true,
+      title: work.title,
+      authors: work.authors,
+      year: work.year,
+      doi: work.doi,
+      journal: work.publisher ? `${work.resourceType ?? "Objet"} — ${work.publisher}` : work.resourceType,
+      url: `https://doi.org/${work.doi}`,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err) {
+    return { registry: "DataCite", found: false, error: err instanceof Error ? err.message : "Erreur", latencyMs: Date.now() - start };
+  }
+}
+
+async function checkBnf(citation: ParsedCitation): Promise<RegistryResult> {
+  const start = Date.now();
+  try {
+    // BnF : catalogue de notices bibliographiques — recherche par titre (+ auteur), pas de DOI
+    if (!citation.title) {
+      return { registry: "BnF", found: false, error: "Pas de titre (BnF : recherche par titre)", latencyMs: 0 };
+    }
+    const records = await searchBnf(citation.title, citation.authors?.[0], 1);
+    if (records.length === 0) {
+      return { registry: "BnF", found: false, error: "Non indexé dans le catalogue BnF", latencyMs: Date.now() - start };
+    }
+    const rec = records[0];
+    return {
+      registry: "BnF",
+      found: true,
+      title: rec.title,
+      authors: rec.authors,
+      year: rec.year,
+      journal: [rec.type, rec.publisher].filter(Boolean).join(" — ") || undefined,
+      url: rec.url,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err) {
+    return { registry: "BnF", found: false, error: err instanceof Error ? err.message : "Erreur", latencyMs: Date.now() - start };
+  }
+}
+
+async function checkZenodo(citation: ParsedCitation): Promise<RegistryResult> {
+  const start = Date.now();
+  try {
+    if (!citation.doi && !citation.title) {
+      return { registry: "Zenodo", found: false, error: "No title or DOI", latencyMs: 0 };
+    }
+    let work = citation.doi ? await lookupZenodoByDoi(citation.doi) : null;
+    if (!work && citation.title) {
+      work = (await searchZenodoByTitle(citation.title, 1))[0] ?? null;
+    }
+    if (!work) {
+      return { registry: "Zenodo", found: false, error: "Non déposé sur Zenodo", latencyMs: Date.now() - start };
+    }
+    return {
+      registry: "Zenodo",
+      found: true,
+      title: work.title,
+      authors: work.authors,
+      year: work.year,
+      doi: work.doi,
+      journal: work.resourceType,
+      url: work.url,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err) {
+    return { registry: "Zenodo", found: false, error: err instanceof Error ? err.message : "Erreur", latencyMs: Date.now() - start };
+  }
+}
+
+async function checkEuropePmc(citation: ParsedCitation): Promise<RegistryResult> {
+  const start = Date.now();
+  try {
+    if (!citation.doi && !citation.title) {
+      return { registry: "Europe PMC", found: false, error: "No title or DOI", latencyMs: 0 };
+    }
+    let work = citation.doi ? await lookupEuropePmcByDoi(citation.doi) : null;
+    if (!work && citation.title) {
+      work = (await searchEuropePmcByTitle(citation.title, 1))[0] ?? null;
+    }
+    if (!work) {
+      return { registry: "Europe PMC", found: false, error: "Non indexé dans Europe PMC", latencyMs: Date.now() - start };
+    }
+    return {
+      registry: "Europe PMC",
+      found: true,
+      title: work.title,
+      authors: work.authors,
+      year: work.year,
+      doi: work.doi,
+      journal: work.journal,
+      openAccess: work.isOpenAccess,
+      citationCount: work.citedByCount,
+      url: work.url,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err) {
+    return { registry: "Europe PMC", found: false, error: err instanceof Error ? err.message : "Erreur", latencyMs: Date.now() - start };
+  }
+}
+
 // ── Verdict Logic ──
 
-function computeVerdict(citation: ParsedCitation, results: RegistryResult[]): CitationCheckResult["verdict"] {
+function computeVerdict(citation: ParsedCitation, results: RegistryResult[], fabrication?: FabricationCheck | null): CitationCheckResult["verdict"] {
   const anyRetracted = results.some(r => r.isRetracted);
   if (anyRetracted) return "retracted";
+
+  // v1.10.23 — fabrication : DOI réel mais titre inventé (Scholar Sidekick)
+  if (fabrication?.verdict === "mismatch") return "mismatch";
 
   const foundCount = results.filter(r => r.found).length;
   if (foundCount === 0) return "unverified";
@@ -364,12 +531,30 @@ function computeSummary(citation: ParsedCitation, results: RegistryResult[]): st
   return `✅ Vérifié dans les ${found.length} registres`;
 }
 
+/**
+ * v1.10.23 — Résumé enrichi par le contrôle anti-fabrication Scholar Sidekick.
+ * Le pattern « DOI réel + titre inventé » prime sur le simple « trouvé ».
+ */
+function computeSummaryWithFabrication(
+  baseSummary: string,
+  fabrication?: FabricationCheck | null
+): string {
+  if (!fabrication) return baseSummary;
+  if (fabrication.verdict === "mismatch") {
+    return `🚨 FABRICATION PROBABLE — DOI réel mais titre inventé (Scholar Sidekick)`;
+  }
+  if (fabrication.verdict === "matched" && baseSummary.startsWith("✅")) {
+    return `${baseSummary} • titre confirmé vs DOI`;
+  }
+  return baseSummary;
+}
+
 // ── Route ──
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { text, registries = ["crossref", "openalex", "semantic-scholar", "doaj", "pubmed"] } = body;
+    const { text, registries = ["crossref", "openalex", "semantic-scholar", "doaj", "pubmed", "datacite", "bnf", "zenodo", "europepmc"] } = body;
 
     if (!text || typeof text !== "string" || text.trim().length < 5) {
       return NextResponse.json({ error: "Texte requis (minimum 5 caractères)" }, { status: 400 });
@@ -390,6 +575,10 @@ export async function POST(request: NextRequest) {
       "semantic-scholar": checkSemanticScholar,
       doaj: checkDoaj,
       pubmed: checkPubMed,
+      datacite: checkDatacite,
+      bnf: checkBnf,
+      zenodo: checkZenodo,
+      europepmc: checkEuropePmc,
     };
 
     const selectedCheckers = registries
@@ -403,14 +592,62 @@ export async function POST(request: NextRequest) {
       const batch = citations.slice(i, i + 3);
       const batchResults = await Promise.all(
         batch.map(async (citation) => {
-          const registryResults = await Promise.all(
-            selectedCheckers.map((checker: (c: ParsedCitation) => Promise<RegistryResult>) => checker(citation))
-          );
+          const [registryResults, oa, fabrication] = await Promise.all([
+            Promise.all(
+              selectedCheckers.map((checker: (c: ParsedCitation) => Promise<RegistryResult>) => checker(citation))
+            ),
+            citation.doi
+              ? getOpenAccessStatus(citation.doi)
+              : Promise.resolve(null),
+            // v1.10.23 — anti-fabrication : DOI + titre revendiqué → diff titre↔titre
+            citation.doi && citation.title
+              ? verifyCitation({
+                  title: citation.title,
+                  doi: citation.doi,
+                  ...(citation.year ? { year: citation.year } : {}),
+                  ...(citation.authors?.length
+                    ? {
+                        authors: citation.authors.slice(0, 50).map((a) => {
+                          const parts = a.trim().split(/\s+/);
+                          const family = parts.pop() ?? a.trim();
+                          return { family, ...(parts.length ? { given: parts.join(" ") } : {}) };
+                        }),
+                      }
+                    : {}),
+                })
+                  .then((r) => ({
+                    verdict: r.verdict,
+                    confidence: r.confidence,
+                    claimedTitle: citation.title,
+                    resolvedTitle: r.matched?.title,
+                    resolvedAuthors: r.matched?.authors?.map((a) => [a.given, a.family].filter(Boolean).join(" ")),
+                    resolvedYear: r.matched?.issued?.year,
+                    resolvedJournal: r.matched?.container?.title,
+                    url: r.matched?.url,
+                    mismatches: r.mismatches ?? [],
+                  }))
+                  .catch((err) => ({
+                    verdict: "not_found" as const,
+                    error: err instanceof Error ? err.message : "Erreur Scholar Sidekick",
+                  }))
+              : Promise.resolve(null),
+          ]);
+          const baseSummary = computeSummary(citation, registryResults);
           return {
             citation,
             results: registryResults,
-            verdict: computeVerdict(citation, registryResults),
-            summary: computeSummary(citation, registryResults),
+            oa: oa
+              ? {
+                  isOa: oa.isOa,
+                  oaStatus: oa.oaStatus,
+                  bestOaUrl: oa.bestOaUrl,
+                  bestOaUrlForPdf: oa.bestOaUrlForPdf,
+                  journal: oa.journal,
+                }
+              : undefined,
+            fabrication: fabrication ?? undefined,
+            verdict: computeVerdict(citation, registryResults, fabrication),
+            summary: computeSummaryWithFabrication(baseSummary, fabrication),
           };
         })
       );

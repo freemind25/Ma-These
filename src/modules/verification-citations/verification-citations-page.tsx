@@ -36,8 +36,24 @@ interface RegistryResult {
 interface CitationCheckResult {
   citation: { raw: string; doi?: string; title?: string; authors?: string[]; year?: number };
   results: RegistryResult[];
+  fabrication?: FabricationCheck;
+  oa?: { isOa: boolean; oaStatus?: string; bestOaUrl?: string; bestOaUrlForPdf?: string; journal?: string };
   verdict: "verified" | "unverified" | "retracted" | "mismatch" | "error";
   summary: string;
+}
+
+/** v1.10.23 — Anti-fabrication Scholar Sidekick (DOI réel + titre inventé) */
+interface FabricationCheck {
+  verdict: "matched" | "mismatch" | "ambiguous" | "not_found";
+  confidence?: string;
+  claimedTitle?: string;
+  resolvedTitle?: string;
+  resolvedAuthors?: string[];
+  resolvedYear?: number;
+  resolvedJournal?: string;
+  url?: string;
+  mismatches?: { field?: string; claimed?: string; resolved?: string }[];
+  error?: string;
 }
 
 interface ExtractedStat {
@@ -66,6 +82,10 @@ const REGISTRY_META: Record<string, { label: string; color: string; url: string 
   "Semantic Scholar": { label: "Semantic Scholar", color: "bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300", url: "https://www.semanticscholar.org" },
   DOAJ: { label: "DOAJ", color: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300", url: "https://doaj.org" },
   PubMed: { label: "PubMed", color: "bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300", url: "https://pubmed.ncbi.nlm.nih.gov" },
+  DataCite: { label: "DataCite", color: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300", url: "https://datacite.org" },
+  BnF: { label: "BnF", color: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300", url: "https://catalogue.bnf.fr" },
+  Zenodo: { label: "Zenodo", color: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/30 dark:text-fuchsia-300", url: "https://zenodo.org" },
+  "Europe PMC": { label: "Europe PMC", color: "bg-lime-100 text-lime-800 dark:bg-lime-900/30 dark:text-lime-300", url: "https://europepmc.org" },
 };
 
 const VERDICT_STYLES: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string }> = {
@@ -230,12 +250,81 @@ export function VerificationCitationsPage() {
                         </div>
                       );
                     })}
+                    {renderFabrication(item.fabrication)}
+                    {item.oa && (
+                      <div className="text-xs border-t pt-2 flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className="text-[10px]">Unpaywall</Badge>
+                        {item.oa.isOa ? (
+                          <>
+                            <span className="text-emerald-600 font-medium">
+                              Accès ouvert ({item.oa.oaStatus ?? "oa"})
+                            </span>
+                            {item.oa.bestOaUrl && (
+                              <a href={item.oa.bestOaUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
+                                <ExternalLink className="h-3 w-3" />
+                                {item.oa.bestOaUrlForPdf ? "Ouvrir le PDF" : "Ouvrir le texte intégral"}
+                              </a>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">Accès fermé — pas de copie en accès ouvert répertoriée</span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
             </Card>
           );
         })}
+      </div>
+    );
+  };
+
+  const renderFabrication = (fab?: FabricationCheck) => {
+    if (!fab) return null;
+    const verdictMeta = {
+      matched: { icon: ShieldCheck, label: "Titre confirmé par le DOI", color: "text-emerald-600" },
+      mismatch: { icon: XCircle, label: "FABRICATION PROBABLE — DOI réel, titre inventé", color: "text-red-600" },
+      ambiguous: { icon: AlertCircle, label: "Ambigu — vérification manuelle conseillée", color: "text-amber-600" },
+      not_found: { icon: AlertCircle, label: "Non résolu par Scholar Sidekick", color: "text-muted-foreground" },
+    }[fab.verdict];
+    const VIcon = verdictMeta.icon;
+    return (
+      <div className="text-xs border-t pt-2 space-y-1.5">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge variant="outline" className="text-[10px]">Scholar Sidekick</Badge>
+          <VIcon className={`h-3.5 w-3.5 ${verdictMeta.color}`} />
+          <span className={`font-medium ${verdictMeta.color}`}>{verdictMeta.label}</span>
+          {fab.confidence && <Badge variant="outline" className="text-[10px] h-4">confiance : {fab.confidence}</Badge>}
+        </div>
+        {fab.claimedTitle && fab.resolvedTitle && (
+          <div className="ml-6 space-y-1">
+            <p className="text-muted-foreground">
+              Titre cité : <span className={fab.verdict === "mismatch" ? "text-red-600 font-medium" : "text-foreground"}>{fab.claimedTitle.slice(0, 140)}</span>
+            </p>
+            <p className="text-muted-foreground">
+              Titre réel : <span className="text-emerald-600">{fab.resolvedTitle.slice(0, 140)}</span>
+            </p>
+            {fab.resolvedAuthors && fab.resolvedAuthors.length > 0 && (
+              <p className="text-muted-foreground">Auteurs réels : {fab.resolvedAuthors.join(", ").slice(0, 120)}</p>
+            )}
+            {fab.resolvedJournal && <p className="text-muted-foreground">Journal réel : {fab.resolvedJournal}{fab.resolvedYear ? ` (${fab.resolvedYear})` : ""}</p>}
+            {fab.mismatches && fab.mismatches.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {fab.mismatches.slice(0, 6).map((m, k) => (
+                  <Badge key={k} variant="destructive" className="text-[10px] h-4">{m.field ?? "champ"}</Badge>
+                ))}
+              </div>
+            )}
+            {fab.url && (
+              <a href={fab.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 hover:underline">
+                <ExternalLink className="h-3 w-3" /> Voir l&apos;enregistrement résolu
+              </a>
+            )}
+          </div>
+        )}
+        {fab.error && <p className="ml-6 text-muted-foreground">{fab.error}</p>}
       </div>
     );
   };
@@ -303,10 +392,10 @@ export function VerificationCitationsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Vérification Citations</h1>
           <p className="text-sm text-muted-foreground">
-            Vérifiez vos références contre 5 registres académiques et recalculez vos statistiques
+            Vérifiez vos références contre 9 registres académiques, détectez les accès ouverts et recalculez vos statistiques
           </p>
         </div>
-        <Badge variant="secondary" className="ml-auto text-xs">5 registres</Badge>
+        <Badge variant="secondary" className="ml-auto text-xs">9 registres</Badge>
       </div>
 
       <Tabs defaultValue="citations" className="space-y-4">
@@ -363,8 +452,10 @@ Zhang et al. (2021) 10.1007/s00134-021-06500-3`}
                 </div>
                 <p className="text-sm text-muted-foreground">
                   Collez vos références bibliographiques ci-dessus. Chaque citation sera vérifiée contre
-                  <strong> Crossref, OpenAlex, Semantic Scholar, DOAJ et PubMed</strong>.
-                  Les rétractations sont détectées automatiquement.
+                  <strong> Crossref, OpenAlex, Semantic Scholar, DOAJ, PubMed, DataCite</strong> (jeux de données),
+                  <strong> la BnF</strong> (catalogue national français : livres, thèses), <strong>Zenodo</strong> (dépôts
+                  open science) et <strong>Europe PMC</strong> (biomédical).
+                  Les rétractations sont détectées automatiquement et l&apos;accès ouvert est repéré via Unpaywall.
                 </p>
               </CardContent>
             </Card>
