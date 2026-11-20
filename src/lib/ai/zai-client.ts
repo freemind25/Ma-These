@@ -19,9 +19,11 @@ import {
 } from "./ai-provider";
 import { getHardcodedKey } from "./hardcoded-keys";
 import { gatewayFetch } from "./gateway-fetch";
-import fs from "node:fs";
-import path from "node:path";
-import os from "node:os";
+import {
+  readSdkToken,
+  sdkTokenExpired,
+  createSdkClient,
+} from "./zai-config";
 
 // ═══════════════════════════════════════════════════════════════
 // Dynamic SDK import — z-ai-web-dev-sdk is in serverExternalPackages,
@@ -131,6 +133,26 @@ function recordFailure(provider: string, errorSummary?: string) {
 }
 
 /**
+ * Réarme le disjoncteur d'un fournisseur après une réparation côté client
+ * (recréation du client SDK pour cause de token obsolète/absent). Sans
+ * cela, un circuit ouvert masquerait la récupération : l'utilisateur verrait
+ * « temporairement indisponible » pendant 30 s alors que la cause est déjà
+ * corrigée.
+ */
+function resetCircuit(provider: string): void {
+  const c = circuitBreaker.get(provider);
+  if (c && (c.state !== "closed" || c.failureCount > 0)) {
+    console.log(
+      `[Circuit] ${provider}: reset (client SDK recréé, cause racine corrigée)`
+    );
+    c.state = "closed";
+    c.failureCount = 0;
+    c.successCount = 0;
+    c.lastErrorSummary = undefined;
+  }
+}
+
+/**
  * Get circuit breaker status for UI display
  */
 export function getCircuitBreakerStatus(): Record<string, { state: CircuitState; failureCount: number; lastFailureTime: number }> {
@@ -145,84 +167,49 @@ let aiClientPromise: Promise<any> | null = null;
 /** Token de session avec lequel le client en cache a été créé. */
 let aiClientToken: string | null = null;
 
-/** Chemins de config du SDK — même priorité que z-ai-web-dev-sdk. */
-const SDK_CONFIG_PATHS = [
-  path.join(process.cwd(), ".z-ai-config"),
-  path.join(os.homedir(), ".z-ai-config"),
-  "/etc/.z-ai-config",
-];
-
-/**
- * Lit le token de session courant depuis la config du SDK (lecture directe,
- * sans dépendre du SDK) : la passerelle sandbox régénère ce fichier à chaque
- * session — le comparer permet de détecter un token devenu obsolète.
- */
-function readSdkToken(): string | null {
-  for (const p of SDK_CONFIG_PATHS) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(p, "utf-8")) as {
-        baseUrl?: string;
-        apiKey?: string;
-        token?: string;
-      };
-      if (cfg.baseUrl && cfg.apiKey && cfg.token) return String(cfg.token);
-    } catch {
-      // fichier absent ou illisible → chemin suivant
-    }
-  }
-  return null;
-}
-
-/** Token de session (JWT) expiré ? — décodage du champ exp sans validation. */
-function sdkTokenExpired(token: string): boolean {
-  try {
-    const payloadPart = token.split(".")[1];
-    if (!payloadPart) return false;
-    const payload = JSON.parse(
-      Buffer.from(payloadPart, "base64").toString("utf-8")
-    ) as { exp?: number };
-    return typeof payload.exp === "number" && payload.exp * 1000 < Date.now();
-  } catch {
-    return false;
-  }
-}
-
 async function getClient(): Promise<any> {
-  // Détection pro-active d'un token obsolète : si le fichier de config
+  // Détection pro-active d'un client obsolète : si le fichier de config
   // contient désormais un autre token (nouvelle session sandbox) ou un
-  // token expiré, on recrée le client AVANT l'appel — sinon tous les
-  // appels partiraient en rafale de 401 « missing X-Token header ».
+  // token expiré, on recrée le client AVANT l'appel. Le cas critique
+  // « client en cache créé SANS token » (aiClientToken null) vs « token
+  // présent dans le fichier » est désormais couvert : sinon ce client
+  // défectueux resterait en cache pour toujours et tous les appels
+  // partiraient en rafale de 401 « missing X-Token header ».
   const currentToken = readSdkToken();
   if (aiClientPromise) {
     const stale =
-      (aiClientToken !== null && currentToken !== null && aiClientToken !== currentToken) ||
+      (currentToken !== null && aiClientToken !== currentToken) ||
       (currentToken !== null && sdkTokenExpired(currentToken)) ||
       (aiClientToken !== null && currentToken === null);
     if (stale) {
       console.warn(
-        "[zai-client] token de session changé ou expiré → client SDK recréé"
+        `[zai-client] token de session changé ou expiré (cache: ${
+          aiClientToken ? aiClientToken.slice(0, 12) + "…" : "AUCUN"
+        }, fichier: ${
+          currentToken ? currentToken.slice(0, 12) + "…" : "AUCUN"
+        }) → client SDK recréé + disjoncteur réarmé`
       );
       resetSdkClient();
+      resetCircuit("zai");
     }
   }
   if (!aiClientPromise) {
     const SDK = await loadSDK();
     if (!SDK) throw new Error("z.ai SDK non disponible en dehors de l'environnement sandbox");
-    const created: Promise<any> = SDK.default.create();
-    const chained = created.then(
-      (client: any) => {
-        aiClientToken = readSdkToken();
+    const created: Promise<any> = createSdkClient(SDK).then(
+      ({ client, token }) => {
+        aiClientToken = token;
         return client;
       },
       (err: unknown) => {
         // Purge du cache si le create échoue (config absente/corrompue) :
         // sans cela la promesse rejetée resterait en cache et AUCUN appel
         // ne pourrait plus réussir jusqu'au redémarrage du serveur.
-        if (aiClientPromise === chained) aiClientPromise = null;
+        if (aiClientPromise === created) aiClientPromise = null;
         throw err;
       }
     );
-    aiClientPromise = chained;
+    aiClientPromise = created;
   }
   return aiClientPromise;
 }
@@ -237,6 +224,16 @@ async function getClient(): Promise<any> {
 function resetSdkClient(): void {
   aiClientPromise = null;
   aiClientToken = null;
+}
+
+/**
+ * Client SDK z.ai partagé — point d'entrée unique pour tout code qui a
+ * besoin du SDK directement (test de connexion, recherche web…).
+ * Bénéficie de la config validée (token exigé, retries sur régénération)
+ * et de la détection d'obsolescence avec réarmement du disjoncteur.
+ */
+export async function getZaiSdkClient(): Promise<any> {
+  return getClient();
 }
 
 /**

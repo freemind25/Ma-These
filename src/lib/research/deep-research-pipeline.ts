@@ -11,6 +11,7 @@
 
 import {
   generateCompletion,
+  getZaiSdkClient,
   type AiMessage,
 } from "@/lib/ai/zai-client";
 import { type AiProviderConfig } from "@/lib/ai/ai-types";
@@ -35,27 +36,23 @@ import {
   fallbackSummary,
 } from "@/lib/research/academic-fallback";
 
-// ── ZAI SDK singleton (web search + page reader) ──────────────────
-// Dynamic import — SDK is serverExternalPackages, may not exist in standalone/desktop
+// ── ZAI SDK (web search + page reader) ────────────────────────────
+// Client partagé de zai-client : config validée (token exigé, retries sur
+// régénération du fichier par la passerelle) + détection d'obsolescence.
+// Un singleton naïf (create() une fois pour toutes) conservait un client
+// sans token après une régénération de session → 401 « missing X-Token
+// header » persistants sur toute la recherche web.
 interface ZaiClient {
   functions: {
     invoke(name: string, args: Record<string, unknown>): Promise<unknown>;
   };
 }
-let zaiInstance: Promise<ZaiClient> | null = null;
-let _sdkLoadFailed = false;
 async function getZai(): Promise<ZaiClient> {
-  if (_sdkLoadFailed) throw new Error("Le mode de recherche web nécessite l'environnement z.ai (non disponible en mode bureau). Utilisez le mode académique.");
-  if (!zaiInstance) {
-    try {
-      const SDK = await import("z-ai-web-dev-sdk");
-      zaiInstance = SDK.default.create() as Promise<ZaiClient>;
-    } catch {
-      _sdkLoadFailed = true;
-      throw new Error("Le mode de recherche web nécessite l'environnement z.ai (non disponible en mode bureau). Utilisez le mode académique.");
-    }
+  try {
+    return (await getZaiSdkClient()) as ZaiClient;
+  } catch {
+    throw new Error("Le mode de recherche web nécessite l'environnement z.ai (non disponible en mode bureau). Utilisez le mode académique.");
   }
-  return zaiInstance;
 }
 
 // ── Types ───────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import {
 import { getHardcodedKey } from "@/lib/ai/hardcoded-keys";
 import { getAiConfigFromRequest } from "@/lib/ai/config-cookie";
 import { gatewayFetch } from "@/lib/ai/gateway-fetch";
+import { createSdkClient } from "@/lib/ai/zai-config";
 
 // ═══════════════════════════════════════
 // POST /api/ai-test — Test AI provider connection
@@ -33,16 +34,33 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const client = await SDK.default.create();
+      // Client créé avec une config VALIDÉE (token exigé) — le loadConfig
+      // interne du SDK accepte une config sans token, ce qui produit un 401
+      // « missing X-Token header » pendant la régénération du fichier de
+      // config par la passerelle sandbox.
+      const client = await createSdkClient(SDK).then((c) => c.client);
       const response = await client.chat.completions.create({
         messages: [{ role: "user", content: "ping" }],
         model: "default",
         maxTokens: 5,
       });
-      const content =
-        typeof response === "string"
-          ? response
-          : String((response as Record<string, unknown>).content ?? response);
+      // Extraction du contenu : l'API renvoie un objet OpenAI
+      // { choices: [{ message: { content } }] } — eviter "[object Object]".
+      let content = "";
+      if (typeof response === "string") {
+        content = response;
+      } else if (response && typeof response === "object") {
+        const resp = response as Record<string, unknown>;
+        const choices = resp.choices as Array<Record<string, unknown>> | undefined;
+        const message = choices?.[0]?.message as Record<string, unknown> | undefined;
+        if (typeof message?.content === "string") {
+          content = message.content;
+        } else if (typeof resp.content === "string") {
+          content = resp.content;
+        } else if (resp.content != null) {
+          content = JSON.stringify(resp.content);
+        }
+      }
       return NextResponse.json({ ok: true, response: content.slice(0, 50) });
     }
 
