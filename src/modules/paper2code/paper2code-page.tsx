@@ -906,6 +906,68 @@ python main.py`}
                 du ZIP couvre les erreurs courantes.
               </p>
             </section>
+            <section>
+              <h4 className="font-semibold text-foreground mb-1">5. Auto-réparation (AUTOREPAIR)</h4>
+              <p>
+                À la fin de la génération, l&apos;option <strong>AUTO-REPAIR</strong> (active par défaut) vérifie et répare automatiquement le code produit : syntaxe, imports manquants, indentation, encodage, appels de base. Notice complète :
+              </p>
+              <pre className="text-xs bg-muted rounded-lg p-3 mt-2 overflow-x-auto">
+{`==================================================================
+ AUTOREPAIR : CONTROLE D'EXECUTION ET AUTO-REPARATION DU CODE
+==================================================================
+
+1) PRINCIPE
+L'etape AUTOREPAIR verifie et repare automatiquement le code produit
+par la generation : syntaxe python, imports manquants, indentation,
+encodage, appels de base. But : obtenir un projet genere directement
+executable, sans correction manuelle fichier par fichier.
+
+2) ACTIVATION (2 options)
+Option A - integree : laisser l'option AUTO-REPAIR activee (defaut)
+   puis cliquer sur le bouton de generation ; la reparation s'execute
+   automatiquement a la fin de la generation.
+Option B - autonome : dans le dossier du projet genere, lancer :
+   python autorepair.py <dossier_du_projet>
+   ou, sans argument, sur le dossier courant.
+
+3) LECTURE DE LA SORTIE TERMINAL (ligne par ligne)
+[autorepair] scan : N fichiers .......... N fichiers python analyses
+[autorepair] ok : <fichier> ............. aucune correction requise
+[autorepair] fix : <fichier> (<type>) ... reparation(s) appliquee(s)
+      types possibles : syntaxe, import, indentation, encodage,
+      appel, divers
+[autorepair] echec : <fichier> .......... non reparable ; il est
+      conserve tel quel et signale dans le rapport
+[autorepair] resume : X ok, Y repares, Z echecs ... bilan global
+[autorepair] rapport : autorepair_report.txt ... chemin du rapport
+
+4) FICHIERS PRODUITS
+autorepair_report.txt : journal detaille (erreurs, corrections,
+   avant/apres pour chaque fichier touche).
+<fichier>.bak : copie de sauvegarde creee avant chaque reparation ;
+   supprimable une fois le projet valide.
+
+5) CODES DE SORTIE
+0 : succes (aucune ou quelques reparations)
+1 : au moins un fichier reste non reparable
+2 : erreur d'execution (dossier absent, droits, parametre)
+
+6) UTILISATION COURANTE
+- Premiere generation : laisser AUTO-REPAIR actif ; relancer une
+   seconde fois si des imports en cascade ne sont corriges qu'au
+   deuxieme passage.
+- Apres execution : consulter autorepair_report.txt ; tester le
+   projet genere (python main.py) ; corriger les points restants
+   signales en "echec".
+- Pour desactiver : decocher l'option AUTO-REPAIR (Option A) ou
+   ne pas lancer le script (Option B).
+
+7) LIMITES
+AUTOREPAIR repare les erreurs courantes et mecaniques ; il ne
+remplace pas une revue humaine du code genere (logique metier,
+coherence des resultats). Les fichiers en echec restent intacts.`}
+              </pre>
+            </section>
           </div>
         </DialogContent>
       </Dialog>
