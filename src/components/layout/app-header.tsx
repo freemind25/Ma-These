@@ -214,10 +214,11 @@ function AiConfigDialog({
         toast.error(data.error);
         setDynamicModels([]);
       } else if (data.models && data.models.length > 0) {
-        setDynamicModels(data.models);
+        const models = data.models;
+        setDynamicModels(models);
         // Auto-select first model if none selected or previously selected model not in list
-        if (!config.model || !data.models.includes(config.model)) {
-          setConfig((prev) => ({ ...prev, model: data.models![0] }));
+        if (!config.model || !models.includes(config.model)) {
+          setConfig((prev) => ({ ...prev, model: models[0] }));
         }
       } else {
         setDynamicModels([]);
@@ -231,7 +232,7 @@ function AiConfigDialog({
     } finally {
       setLoadingModels(false);
     }
-  }, [config.provider, config.baseUrl, config.apiKey, config.model]);
+  }, [config.provider, config.baseUrl, config.apiKey, config.model, hardcodedSet]);
 
   // Keep a stable ref to fetchDynamicModels so the effect doesn't re-fire
   // when config.model changes (which fetchDynamicModels itself may set)

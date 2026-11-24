@@ -45,7 +45,6 @@ describe("POST /api/ai-writing", () => {
       }) as any
     );
     const data = await res.json();
-
     expect(res.status).toBe(200);
     expect(data.data.content).toBe("Generated scientific text");
     expect(data.data.mode).toBe("scientific-writing");
@@ -66,8 +65,6 @@ describe("POST /api/ai-writing", () => {
         context: "Thèse en architecture",
       }) as any
     );
-    const data = await res.json();
-
     expect(res.status).toBe(200);
     expect(mockGenerateCompletion).toHaveBeenCalledWith(
       expect.objectContaining({

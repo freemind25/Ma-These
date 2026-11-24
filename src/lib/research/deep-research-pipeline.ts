@@ -98,6 +98,95 @@ interface SubQuery {
 
 type SourceMode = "web" | "academic";
 
+// ── Décision d'échelle (Feynman — « Step 2: Scale ») ───────────────
+// La question étroite ne mérite pas une enquête multi-requêtes ; la
+// revue de champ la mérite. Le LLM JUGE l'échelle AVANT la planification,
+// et les presets déterministes bornent le nombre de sous-requêtes et de
+// pages lues — à la place des coupes fixes slice(0,3)/slice(0,4)/6 pages.
+// Repli déterministe « standard » si le LLM échoue ou répond hors format.
+export type ResearchScale = "narrow" | "standard" | "broad";
+
+export interface ScaleDecision {
+  scale: ResearchScale;
+  /** Plafond de sous-requêtes planifiées */
+  maxSubQueries: number;
+  /** Plafond de sous-requêtes envoyées à CORE (mode web) */
+  maxCoreQueries: number;
+  /** Plafond de sous-requêtes envoyées à OpenAlex (mode academic) */
+  maxAcademicQueries: number;
+  /** Plafond de pages web réellement lues (mode web) */
+  maxPages: number;
+  /** Justification courte du LLM (traçabilité provenance) */
+  rationale: string;
+}
+
+/** Presets déterministes — le LLM choisit la ligne, jamais les chiffres. */
+export const SCALE_PRESETS: Record<
+  ResearchScale,
+  Omit<ScaleDecision, "scale" | "rationale">
+> = {
+  narrow: { maxSubQueries: 3, maxCoreQueries: 2, maxAcademicQueries: 2, maxPages: 4 },
+  standard: { maxSubQueries: 5, maxCoreQueries: 3, maxAcademicQueries: 4, maxPages: 6 },
+  broad: { maxSubQueries: 6, maxCoreQueries: 4, maxAcademicQueries: 5, maxPages: 8 },
+};
+
+const FALLBACK_SCALE: ScaleDecision = {
+  scale: "standard",
+  ...SCALE_PRESETS.standard,
+  rationale: "jugement LLM indisponible — échelle standard par défaut",
+};
+
+/**
+ * Step 2: Scale — juge l'échelle adaptée à la question (Feynman :
+ * « narrow question → direct retrieval ; broad survey → parallel
+ * researchers ; never inflate a simple explanation into a multi-agent
+ * investigation »). Une seule passe LLM, sortie JSON bornée.
+ */
+async function decideScale(
+  userQuery: string,
+  researchBrief: string,
+  providerConfig?: AiProviderConfig,
+): Promise<ScaleDecision> {
+  const systemPrompt = `Tu es un régulateur de recherche. Tu juges l'ÉCHELLE adaptée à une demande de recherche, SANS l'exécuter.
+
+RÈGLES :
+- "narrow" : question factuelle ciblée, un concept, un comparatif ponctuel (ex. : prix d'un service, définition d'un terme, date d'une découverte). 2-3 requêtes suffisent.
+- "broad" : revue de champ, état de l'art, comparaison systématique multi-dimensions, cartographie d'un domaine. Justifie 5-6 requêtes.
+- "standard" : par défaut — question de recherche sérieuse mais délimitée.
+- NE JAMAIS gonfler : une explication simple ne doit pas devenir une enquête multi-requêtes.
+
+RÉPONDS UNIQUEMENT au format JSON, sans aucun texte avant ou après :
+{"scale": "narrow"|"standard"|"broad", "rationale": "une phrase"}`;
+
+  try {
+    const result = await generateCompletion({
+      messages: [
+        { role: "system", content: systemPrompt },
+        {
+          role: "user",
+          content: `QUESTION UTILISATEUR :\n${userQuery.slice(0, 2_000)}\n\nBRIEF DE RECHERCHE (extrait) :\n${researchBrief.slice(0, 2_000)}`,
+        },
+      ],
+      temperature: 0.2,
+      maxTokens: 300,
+      providerConfig,
+    });
+    const jsonStr = result.content.replace(/```json\n?|```\n?/g, "").trim();
+    const parsed = JSON.parse(jsonStr) as { scale?: string; rationale?: string };
+    const scale: ResearchScale =
+      parsed.scale === "narrow" || parsed.scale === "broad" || parsed.scale === "standard"
+        ? parsed.scale
+        : "standard";
+    return {
+      scale,
+      ...SCALE_PRESETS[scale],
+      rationale: (parsed.rationale || "").slice(0, 300) || "échelle standard",
+    };
+  } catch {
+    return FALLBACK_SCALE;
+  }
+}
+
 /** Source consultée, pour la section Sources déterministe (A.3). */
 interface ReportSource {
   label: string;
@@ -307,11 +396,12 @@ LIMITE : 3 à 5 requêtes maximum.`;
 /** Step 3a: Execute web searches in parallel (mode "web") */
 async function executeWebSearches(
   subQueries: SubQuery[],
+  maxQueries: number,
 ): Promise<SearchResult[]> {
   const zai = await getZai();
   const allResults: SearchResult[] = [];
 
-  const searchPromises = subQueries.map(async (sq) => {
+  const searchPromises = subQueries.slice(0, maxQueries).map(async (sq) => {
     try {
       const results = await zai.functions.invoke("web_search", {
         query: sq.query,
@@ -348,11 +438,12 @@ async function executeWebSearches(
 /** Step 3b: Search CORE (open access academic papers) — mode "web" */
 async function searchCorePapers(
   subQueries: SubQuery[],
+  maxQueries: number,
 ): Promise<CoreWork[]> {
   const allWorks: CoreWork[] = [];
   const seen = new Set<number>();
 
-  const queriesToUse = subQueries.slice(0, 3);
+  const queriesToUse = subQueries.slice(0, maxQueries);
 
   const corePromises = queriesToUse.map(async (sq) => {
     try {
@@ -397,24 +488,27 @@ export interface OpenAlexSearchStatus {
 }
 
 /** Step 3c: Search OpenAlex + curation déterministe — mode "academic".
- *  A.2 : remonte l'état d'échec au lieu de l'avaler, pour déclencher le repli. */
+ *  A.2 : remonte l'état d'échec au lieu de l'avaler, pour déclencher le repli.
+ *  Échelle (P2-5) : le plafond de requêtes vient du jugement d'échelle,
+ *  plus de coupe fixe. */
 async function searchOpenAlexWorks(
   subQueries: SubQuery[],
+  maxQueries: number,
 ): Promise<OpenAlexSearchStatus> {
   const allRawWorks: OpenAlexWork[] = [];
   const seenIds = new Set<string>();
   const errors: string[] = [];
 
-  const queriesToUse = subQueries.slice(0, 4);
+  const queriesToUse = subQueries.slice(0, maxQueries);
 
   const promises = queriesToUse.map(async (sq) => {
     try {
       const works = await searchAcademicWorks(sq.query, { limit: 15, sort: "cited_by_count:desc" });
-      return { ok: true as const, works, error: null };
+      return { ok: true as const, works, error: null as string | null };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`[deep-research] OpenAlex search failed for: ${sq.query} — ${message}`);
-      return { ok: false as const, works: [], error: message };
+      return { ok: false as const, works: [] as OpenAlexWork[], error: message };
     }
   });
 
@@ -850,13 +944,24 @@ export async function runDeepResearch(
     context,
   );
 
-  // ── Step 2: Plan Sub-Queries ──
-  const subQueries = await planSubQueries(researchBrief, providerConfig, sourceMode);
+  // ── Step 2: Scale — jugement d'échelle AVANT la planification ──
+  // (Feynman : une question étroite ne mérite pas une enquête multi-requêtes ;
+  // une revue de champ la mérite. Presets déterministes = pas de chiffres LLM.)
+  const scale = await decideScale(prompt, researchBrief, providerConfig);
+  console.warn(
+    `[deep-research] Échelle : ${scale.scale} (≤${scale.maxSubQueries} sous-requêtes, ≤${scale.maxPages} pages web, ≤${scale.maxAcademicQueries} requêtes académiques) — ${scale.rationale}`
+  );
+
+  // ── Step 3: Plan Sub-Queries (bornées par l'échelle) ──
+  const subQueries = (await planSubQueries(researchBrief, providerConfig, sourceMode)).slice(
+    0,
+    scale.maxSubQueries
+  );
 
   // ── Step 3+4+5+6: Branch by source mode ──
   if (sourceMode === "academic") {
     // ── Mode académique : OpenAlex + curation, repli CrossRef+HAL (A.2) ──
-    const status = await searchOpenAlexWorks(subQueries);
+    const status = await searchOpenAlexWorks(subQueries, scale.maxAcademicQueries);
     const { curated: curatedWorks, fallback } = await searchWithFallback(subQueries, status);
 
     if (curatedWorks.length === 0) {
@@ -878,6 +983,7 @@ export async function runDeepResearch(
         meta: {
           reason: "aucune source curée après repli",
           queries: subQueries.map((q) => q.query),
+          scale,
           fallback,
           durationMs: Date.now() - runStart,
         },
@@ -886,7 +992,7 @@ export async function runDeepResearch(
         content: noSourceMsg,
         mode: "deep-research",
         sourceMode: "academic",
-        steps: { brief: researchBrief, queries: subQueries, curatedSources: 0, fallback },
+        steps: { brief: researchBrief, queries: subQueries, curatedSources: 0, fallback, scale },
       };
     }
 
@@ -958,6 +1064,7 @@ export async function runDeepResearch(
       meta: {
         curation: summary,
         fallback,
+        scale,
         sourcesGuarantee: mechanism,
         durationMs: Date.now() - runStart,
       },
@@ -973,6 +1080,7 @@ export async function runDeepResearch(
       steps: {
         brief: researchBrief,
         queriesCount: subQueries.length,
+        scale,
         curatedSources: summary.total,
         curatedBon: summary.bons,
         curatedAcceptable: summary.acceptables,
@@ -986,10 +1094,10 @@ export async function runDeepResearch(
     };
   }
 
-  // ── Mode web : recherche web + CORE ──
+  // ── Mode web : recherche web + CORE (plafonds issus de l'échelle) ──
   const [searchResults, corePapers] = await Promise.all([
-    executeWebSearches(subQueries),
-    searchCorePapers(subQueries),
+    executeWebSearches(subQueries, scale.maxSubQueries),
+    searchCorePapers(subQueries, scale.maxCoreQueries),
   ]);
 
   if (searchResults.length === 0 && corePapers.length === 0) {
@@ -1005,6 +1113,7 @@ export async function runDeepResearch(
       meta: {
         reason: "aucun résultat web ni CORE",
         queries: subQueries.map((q) => q.query),
+        scale,
         durationMs: Date.now() - runStart,
       },
     });
@@ -1013,11 +1122,11 @@ export async function runDeepResearch(
         "Aucun résultat de recherche trouvé. Veuillez reformuler votre question ou essayer un autre sujet.",
       mode: "deep-research",
       sourceMode: "web",
-      steps: { brief: researchBrief, queries: subQueries, sources: 0 },
+      steps: { brief: researchBrief, queries: subQueries, sources: 0, scale },
     };
   }
 
-  const pages = await readTopPages(searchResults, 6);
+  const pages = await readTopPages(searchResults, scale.maxPages);
 
   const compressedFindings = await compressWebFindings(
     researchBrief,
@@ -1105,6 +1214,7 @@ export async function runDeepResearch(
     meta: {
       pagesRead: pages.length,
       corePapers: corePapers.length,
+      scale,
       sourcesGuarantee: mechanism,
       durationMs: Date.now() - runStart,
     },
@@ -1123,6 +1233,7 @@ export async function runDeepResearch(
       searchResultsCount: searchResults.length,
       corePapersCount: corePapers.length,
       pagesRead: pages.length,
+      scale,
       sourcesGuarantee: mechanism,
       verification,
       provenanceId: provenance.id ?? null,

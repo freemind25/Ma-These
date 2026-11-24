@@ -9,7 +9,6 @@ import { z } from "zod/v4";
 import { type AiProviderConfig } from "@/lib/ai/ai-types";
 import {
   AI_CONFIG_COOKIE_NAME,
-  parseConfigCookie,
   serializeConfigCookie,
   stripApiKey,
   getCookieOptions,

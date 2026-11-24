@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { THESES_FR_STATS, THESES_FR_SEARCH } from "@/lib/theses-fr/types";
+import { THESES_FR_STATS } from "@/lib/theses-fr/types";
 
 export async function GET() {
   try {

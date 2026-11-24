@@ -4,6 +4,22 @@ import { db } from "@/lib/db";
 // ═══════════════════════════════════════
 // GET /api/search — Full-text search across all chapters
 // ═══════════════════════════════════════
+
+/** Résultat de recherche chapitre retourné au client. */
+interface ChapterHit {
+  chapterId: string;
+  chapterNumber: number;
+  chapterTitle: string;
+  romanNumeral: string | null;
+  thesisTitle: string;
+  thesisAuthor: string;
+  snippet: string;
+  score: number;
+  wordCount: number;
+  status: string;
+  updatedAt: Date;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -70,7 +86,7 @@ export async function GET(request: NextRequest) {
 
     // Search and score results
     const results = chapters
-      .map((chapter) => {
+      .map((chapter): ChapterHit | null => {
         const text = chapter.plainText.toLowerCase();
         const title = chapter.title.toLowerCase();
 
@@ -137,8 +153,8 @@ export async function GET(request: NextRequest) {
           updatedAt: chapter.updatedAt,
         };
       })
-      .filter(Boolean)
-      .sort((a, b) => (b!.score - a!.score));
+      .filter((hit): hit is ChapterHit => hit !== null)
+      .sort((a, b) => (b.score - a.score));
 
     // Stats
     const totalChapters = await db.chapter.count({

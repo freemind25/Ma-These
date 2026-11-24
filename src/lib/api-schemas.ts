@@ -324,7 +324,7 @@ export const updateStorySchema = z.object({
 // SOUTENANCE
 // ═══════════════════════════════════════
 
-export const soutenanceTypes = ["slides", "speech", "questions"] as const;
+export const soutenanceTypes = ["slides", "speech", "questions", "eli5"] as const;
 
 /** Plafonds de normalisation serveur (cohérents avec les prompts IA). */
 export const SOUTENANCE_LIMITS = {
@@ -332,6 +332,7 @@ export const SOUTENANCE_LIMITS = {
   maxPointsPerSlide: 6,
   maxQuestions: 12,
   maxFamilies: 6,
+  maxEli5Items: 8,
 } as const;
 
 export const soutenanceSlideSchema = z.object({
@@ -350,11 +351,21 @@ export const soutenanceQuestionFamilySchema = z.object({
   items: z.array(soutenanceQuestionItemSchema),
 });
 
+/** Concept vulgarisé ELI5 (technique de Feynman) — cf. soutenance-prompts.ts. */
+export const soutenanceEli5ItemSchema = z.object({
+  concept: z.string().min(1).max(200),
+  simple: z.string().min(1).max(1500),
+  analogy: z.string().max(600),
+  why: z.string().max(1000),
+  juryAnswer: z.string().max(1200),
+});
+
 export const updateSoutenanceSchema = z.object({
   slides: z.array(soutenanceSlideSchema).optional(),
   speech: z.string().max(100_000).optional(),
   speechDurationMin: z.union([z.literal(10), z.literal(15), z.literal(20)]).optional(),
   questions: z.array(soutenanceQuestionFamilySchema).optional(),
+  eli5: z.array(soutenanceEli5ItemSchema).optional(),
 });
 
 export const soutenanceGenerateSchema = z.object({
@@ -390,7 +401,26 @@ export function normalizeSoutenanceQuestions(
   return out;
 }
 
-/** DTO structuré exposé au client (le modèle Prisma stocke slides/questions en JSON-string). */
+/** Cappe les concepts ELI5 : 8 concepts max, champs non vides. */
+export function normalizeSoutenanceEli5(
+  items: unknown[]
+): SoutenanceEli5Item[] {
+  return items
+    .map((item) => {
+      const obj = (item ?? {}) as Record<string, unknown>;
+      return {
+        concept: typeof obj.concept === "string" ? obj.concept.trim() : "",
+        simple: typeof obj.simple === "string" ? obj.simple.trim() : "",
+        analogy: typeof obj.analogy === "string" ? obj.analogy.trim() : "",
+        why: typeof obj.why === "string" ? obj.why.trim() : "",
+        juryAnswer: typeof obj.juryAnswer === "string" ? obj.juryAnswer.trim() : "",
+      };
+    })
+    .filter((i) => i.concept.length > 0 && i.simple.length > 0)
+    .slice(0, SOUTENANCE_LIMITS.maxEli5Items);
+}
+
+/** DTO structuré exposé au client (le modèle Prisma stocke slides/questions/eli5 en JSON-string). */
 export interface SoutenanceRecordDto {
   id: string;
   thesisId: string;
@@ -398,6 +428,7 @@ export interface SoutenanceRecordDto {
   speech: string;
   speechDurationMin: number;
   questions: SoutenanceQuestionFamily[];
+  eli5: SoutenanceEli5Item[];
   createdAt: string;
   updatedAt: string;
 }
@@ -419,6 +450,7 @@ export function serializeSoutenanceRecord(record: {
   speech: string;
   speechDurationMin: number;
   questions: string;
+  eli5: string;
   createdAt: Date;
   updatedAt: Date;
 }): SoutenanceRecordDto {
@@ -429,6 +461,7 @@ export function serializeSoutenanceRecord(record: {
     speech: record.speech,
     speechDurationMin: record.speechDurationMin,
     questions: parseJsonArray<SoutenanceQuestionFamily>(record.questions),
+    eli5: parseJsonArray<SoutenanceEli5Item>(record.eli5),
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   };
@@ -482,6 +515,7 @@ export type CreatePartInput = z.infer<typeof createPartSchema>;
 export type UpdatePartInput = z.infer<typeof updatePartSchema>;
 export type SoutenanceType = (typeof soutenanceTypes)[number];
 export type SoutenanceSlide = z.infer<typeof soutenanceSlideSchema>;
+export type SoutenanceEli5Item = z.infer<typeof soutenanceEli5ItemSchema>;
 export type SoutenanceQuestionItem = z.infer<typeof soutenanceQuestionItemSchema>;
 export type SoutenanceQuestionFamily = z.infer<typeof soutenanceQuestionFamilySchema>;
 export type UpdateSoutenanceInput = z.infer<typeof updateSoutenanceSchema>;

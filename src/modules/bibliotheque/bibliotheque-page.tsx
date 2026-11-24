@@ -533,19 +533,19 @@ function BookDetail({ book }: { book: ApiBook }) {
           Voir sur le site
         </Button>
         {book.readOnline && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(book.readOnline!, "_blank", "noopener,noreferrer")}>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(book.readOnline ?? "", "_blank", "noopener,noreferrer")}>
             <Eye className="h-3.5 w-3.5" />
             Lire en ligne
           </Button>
         )}
         {book.downloadPdf && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(book.downloadPdf!, "_blank", "noopener,noreferrer")}>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(book.downloadPdf ?? "", "_blank", "noopener,noreferrer")}>
             <Download className="h-3.5 w-3.5" />
             PDF
           </Button>
         )}
         {book.downloadEpub && (
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(book.downloadEpub!, "_blank", "noopener,noreferrer")}>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => window.open(book.downloadEpub ?? "", "_blank", "noopener,noreferrer")}>
             <Download className="h-3.5 w-3.5" />
             EPUB
           </Button>

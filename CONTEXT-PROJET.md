@@ -74,18 +74,18 @@ Trois niveaux adaptent le **comportement** de l'IA sans modifier le savoir :
 
 Routes impactées : `ai-writing`, `ai-writing/stream`, `directeur-chat`.
 
-### 2.5 Token budget (post-compactage, calibré APRÈS optimisation)
+### 2.5 Token budget (post-ingestion v1.9.6, recalibré 2026-11-26)
 
-- **Full core** : ~20 123 tokens (mesuré, 60 370 chars ÷ 3)
-- **Budget calibré** : 22 000 tokens (mesure + 10 %)
-- **Mode le plus lourd** (directeur) : ~15 339 tokens (mesuré)
-- **Budget par mode** : 17 000 tokens (mesure + 10 %)
-- **Max module unique** : 5 000 tokens (methodology ~3 665)
-- **Capteur permanent** : `src/lib/ai/knowledge-core.budget.test.ts` — 7 assertions
+- **Full core** : ~23 809 tokens (mesuré, 71 428 chars ÷ 3)
+- **Budget calibré** : 26 000 tokens (mesure + ~9 %) — recalibrage capteur v1.9.6
+- **Mode le plus lourd** (directeur) : ~17 875 tokens (mesuré)
+- **Budget par mode** : 19 800 tokens (ratio calibrage d'origine ~+10.8 %)
+- **Max module unique** : 5 000 tokens (methodology ~4 999, sous plafond)
+- **Capteur permanent** : `src/lib/ai/knowledge-core.budget.test.ts` — 7 assertions (7/7 vertes au 2026-11-26)
 - **Calibration niveau** : +~110 tokens (optionnel)
 - Chaque spécialisation déclare ses modules nécessaires → injection sélective
 
-> **Note** : Ancien budget (3 900 full / 3 000 par mode) était obsolète depuis 8+ versions d'ingestion de savoir. Nouveau budget calibré après compactage ciblé (methodology −36 %, 3 modes dé-injectés). Cible posée sur base optimisée (loi de Parkinson évitée).
+> **Note** : Calibrage précédent (22 000 core / 17 000 mode) datait de la compaction methodology (−36 %). La croissance légitime v1.9.4 (éthique IA) et v1.9.6 (ingestion archive, dédup, compaction) a dépassé le plafond → recalibrage honnête du capteur documenté selon le protocole du test (« if growth is legitimate → update BUDGET constants »), ratio d'origine conservé.
 
 ### 2.6 Patterns architecturaux (v1.9.3)
 
@@ -164,6 +164,7 @@ Exemple : la cohérence argumentative (contradiction interne, sur-généralisati
 
 | Version | Étape | Description |
 |---------|-------|-------------|
+| **v1.9.6** | Ingestion archive 19 images | 17 sources pertinentes ingérées / 2 SKIP (emplois du temps institutionnels) / 1 SKIP thématique (Claude commands = savoir d'outil, hors noyau). Ajouts lean non-redondants : methodology (designs mixtes canoniques Creswell ↔ gabarits Sandelowski, VI/VD, Common Method Bias), writing-process (workflow 15 étapes Drake & Han PLOS : thèse centrale, findings≠résultats, purpose statements, anatomie de paragraphe, figures avant texte), publication (causes de rejet IJCS Paul : desk rejection 70-80 %, quartiles + listes nationales, similitude <20 %/<2 %, abstract 150 mots, discussion 4 sous-sections, first-mover, co-autorat), literature-review (SPAR-4-SLR, plan 7 jours + Think. Check. Submit.), ethics (données confidentielles IA, RDL ChatGPT obsolète, IA après structuration), visualization (3 règles de légende), coherence (procédure résultat↔finding). **Non-redondance** : déduplication inter-modules (réponse aux relecteurs publication↔presentation, paraphrase publication↔éthique, prédateurs fusionnés, DORA dédoublonné) + compaction methodology (−907 car). Budget : 23 809 tok mesurés (test 7/7 vert), recalibrage documenté du capteur (22 000→26 000 core ; 17 000→19 800 mode, ratio calibrage d'origine conservé) ; methodology 4 999 tok sous plafond 5 000. Version noyau 2026-11-26. Sources : Paul IJCS 2024 (DOI 10.1111/ijcs.13049), Drake & Han PLOS 2025 (DOI 10.1371/journal.pcbi.1013505), infographies (Askpstudyinaustralia, Research Rover, sifuyik). **GO propriétaire 2026-11-26** : validations finales passées (test budget 7/7, lint 0 erreur, serveur HTTP 200 + dev.log propre, Agent Browser rendu + interaction sans erreur), puis sign-off explicite du propriétaire — livraison signée. |
 | **v1.9.4** | Éthique IA | 8 règles ajoutées au module ethics (knowledge-core) : droit d'auteur IA, disclosure, taxonomie hallucinations, interdiction copier-coller, ICMJE, reproductibilité. Sources : David (AI for Nonfiction Authors) + Green (Claude AI Unleashed). 7 ressources examinées (3.4M+ chars), 6 SKIP complètes (niveau sous-gradué ou hors-sujet). |
 | **v1.9.3** | Retriever académique | Wrapper OpenAlex (`lib/research/openalex.ts`) — 250M+ travaux, gratuit, sans clé. Curation pré-rapport déterministe (`lib/research/curation.ts`) — 6 critères pondérés (DOI, venue, type, citations/âge, OA, récence), 0 appel LLM. Intégration deep-research avec `sourceMode: academic|web`. 4 patterns gpt-researcher notés et différés (récursion, compression, MCP, tiers LLM). Note licence Apache 2.0 vs CC0 dans §2.6. |
 | **v1.9.2** | Patterns architecturaux | 2 patterns inspirés de prompts.chat (CC0, intégrés comme architecture pas comme contenu) : (1) Reasoning-then-Output sur directeur.ts (format Analyse/Retour pour révision de texte), (2) Counter-Audit 2 passes sur coherence-check (auditeur adversarial ne peut que rétrograder). Spécialisation coherence.ts créée (normalisation). Logging structuré pour mesure préalable. |

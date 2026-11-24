@@ -26,7 +26,7 @@ export async function GET() {
       categories: INFRA_CATEGORIES,
       types,
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Failed to fetch categories" },
       { status: 500 }

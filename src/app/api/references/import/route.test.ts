@@ -182,7 +182,7 @@ describe('POST /api/references/import', () => {
     mockCreate.mockResolvedValue({ id: 'ref-4', title: 'Paper 1' });
 
     const res = await POST(makeFormDataRequest(file, 'bibtex'));
-    const json = await res.json();
+    await res.json();
 
     expect(res.status).toBe(200);
     expect(mockDetectFormat).not.toHaveBeenCalled();
@@ -258,7 +258,7 @@ describe('POST /api/references/import', () => {
     mockCreate.mockResolvedValue({ id: 'ref-6', title: 'P' });
 
     const res = await POST(makeFormDataRequest(file, 'xml'));
-    const json = await res.json();
+    await res.json();
 
     expect(res.status).toBe(200);
     expect(mockDetectFormat).toHaveBeenCalled();

@@ -84,6 +84,19 @@ export function sdkTokenExpired(token: string): boolean {
 }
 
 /**
+ * Surface du SDK z.ai chargé dynamiquement : le module est externalisé du
+ * bundle standalone (serverExternalPackages), sa forme réelle n'est garantie
+ * qu'à l'exécution et les mocks de test n'implémentent qu'une fraction de la
+ * surface (chat, webSearch, embeddings…). Tout typage structurel fort serait
+ * faux dans au moins un environnement. Point d'union documenté partagé par
+ * zai-client, zai-config et la route ai-test.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any -- frontière SDK dynamique : justification dans le doc-bloc ci-dessus */
+export type SdkModuleLike = any;
+export type SdkClientLike = any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
  * Crée un client SDK avec une config VALIDÉE (token exigé) : quelques
  * retries espacées pour tolérer la régénération du fichier par la
  * passerelle, puis instanciation directe de la classe ZAI exportée —
@@ -94,8 +107,8 @@ export function sdkTokenExpired(token: string): boolean {
  * export inhabituel), repli immédiat sur SDK.default.create().
  */
 export async function createSdkClient(
-  SDK: any
-): Promise<{ client: any; token: string }> {
+  SDK: SdkModuleLike
+): Promise<{ client: SdkClientLike; token: string }> {
   // Cas non-constructeur (typiquement un mock de test { default: { create } })
   if (typeof SDK?.default !== "function") {
     const client = await SDK.default.create();

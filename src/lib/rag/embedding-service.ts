@@ -3,7 +3,7 @@
 // Calls /v1/embeddings on the configured AI provider
 // ═══════════════════════════════════════
 
-import { getBaseUrl, getProviderExtraHeaders, isAnthropicFormat, detectBackend } from "@/lib/ai/ai-provider";
+import { getBaseUrl, getProviderExtraHeaders, detectBackend } from "@/lib/ai/ai-provider";
 import { gatewayFetch } from "@/lib/ai/gateway-fetch";
 import { getHardcodedKey } from "@/lib/ai/hardcoded-keys";
 import type { AiProviderConfig, AiProviderId } from "@/lib/ai/ai-types";

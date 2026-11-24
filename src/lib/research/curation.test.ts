@@ -56,7 +56,7 @@ describe("computeCurationScore", () => {
   });
 
   it("venue générique → pénalité partielle", () => {
-    const { score, details } = computeCurationScore(makeWork({ venue: "unknown" }), 2024);
+    const { details } = computeCurationScore(makeWork({ venue: "unknown" }), 2024);
     expect(details.venueIdentified).toBe(true); // Non vide = identifiée
   });
 
@@ -83,7 +83,7 @@ describe("computeCurationScore", () => {
   });
 
   it("article très cité très ancien : score citation élevé malgré l'âge", () => {
-    const { score, details } = computeCurationScore(
+    const { details } = computeCurationScore(
       makeWork({ citedByCount: 500, year: 2005 }),
       2024,
     );
@@ -142,35 +142,6 @@ describe("classifyWork", () => {
 });
 
 describe("curateWorks", () => {
-  function toWork(overrides: Record<string, unknown> = {}): CuratedWork {
-    return {
-      id: "https://openalex.org/W123",
-      doi: "https://doi.org/10.1000/test",
-      title: "Test Paper",
-      authors: "Doe, John",
-      year: 2023,
-      venue: "Nature",
-      citedByCount: 50,
-      openAccessUrl: "",
-      abstract: "",
-      oaStatus: "gold",
-      type: "journal-article",
-      concepts: [],
-      openalexId: "https://openalex.org/W123",
-      curationScore: 0.8,
-      curationDetails: {
-        hasDoi: true,
-        isPeerReviewed: true,
-        venueIdentified: true,
-        citationScore: 0.9,
-        recencyScore: 0.95,
-        oaScore: 1.0,
-        typeScore: 1.0,
-      },
-      ...overrides,
-    };
-  }
-
   // Mock d'OpenAlexWork pour le test de curateWorks
   function toRawWork(overrides: Record<string, unknown> = {}) {
     return {

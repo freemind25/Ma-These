@@ -19,6 +19,7 @@ import {
   Filter,
   Search,
   X,
+  Compass,
 } from "lucide-react";
 import {
   Card,
@@ -62,6 +63,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useAiConfig } from "@/hooks/use-ai-config";
+import { FieldAnalysisPanel } from "./field-analysis-panel";
 
 /* ═══════════════════════════════════════════════════
    Types
@@ -496,7 +498,7 @@ export function OutilsSlrPage() {
 
       {/* ─── Main Tabs ─── */}
       <Tabs defaultValue="prisma" className="flex flex-col gap-6">
-        <TabsList className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 w-full h-auto">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full h-auto">
           <TabsTrigger value="prisma" className="text-xs py-2">
             <GitBranch className="h-3.5 w-3.5 mr-1.5" />
             PRISMA
@@ -520,6 +522,10 @@ export function OutilsSlrPage() {
           <TabsTrigger value="progress" className="text-xs py-2">
             <BarChart3 className="h-3.5 w-3.5 mr-1.5" />
             Suivi
+          </TabsTrigger>
+          <TabsTrigger value="field" className="text-xs py-2">
+            <Compass className="h-3.5 w-3.5 mr-1.5" />
+            Champ réel
           </TabsTrigger>
         </TabsList>
 
@@ -1556,6 +1562,13 @@ export function OutilsSlrPage() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* ═══════════════════════════════════════
+           Tab 7 — Analyse de champ (sources réelles, P2-8)
+           ═══════════════════════════════════════ */}
+        <TabsContent value="field" className="flex flex-col gap-6">
+          <FieldAnalysisPanel />
         </TabsContent>
       </Tabs>
     </div>

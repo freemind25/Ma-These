@@ -23,6 +23,8 @@ import {
   readSdkToken,
   sdkTokenExpired,
   createSdkClient,
+  type SdkModuleLike,
+  type SdkClientLike,
 } from "./zai-config";
 
 // ═══════════════════════════════════════════════════════════════
@@ -33,10 +35,10 @@ import {
 // provider is actually used.
 // ═══════════════════════════════════════════════════════════════
 
-let _sdkModule: any = null;
+let _sdkModule: SdkModuleLike | null = null;
 let _sdkLoadAttempted = false;
 
-async function loadSDK(): Promise<any> {
+async function loadSDK(): Promise<SdkModuleLike | null> {
   if (_sdkModule) return _sdkModule;
   if (_sdkLoadAttempted) return null;
   _sdkLoadAttempted = true;
@@ -163,11 +165,11 @@ export function getCircuitBreakerStatus(): Record<string, { state: CircuitState;
   return result;
 }
 
-let aiClientPromise: Promise<any> | null = null;
+let aiClientPromise: Promise<SdkClientLike> | null = null;
 /** Token de session avec lequel le client en cache a été créé. */
 let aiClientToken: string | null = null;
 
-async function getClient(): Promise<any> {
+async function getClient(): Promise<SdkClientLike> {
   // Détection pro-active d'un client obsolète : si le fichier de config
   // contient désormais un autre token (nouvelle session sandbox) ou un
   // token expiré, on recrée le client AVANT l'appel. Le cas critique
@@ -196,7 +198,7 @@ async function getClient(): Promise<any> {
   if (!aiClientPromise) {
     const SDK = await loadSDK();
     if (!SDK) throw new Error("z.ai SDK non disponible en dehors de l'environnement sandbox");
-    const created: Promise<any> = createSdkClient(SDK).then(
+    const created: Promise<SdkClientLike> = createSdkClient(SDK).then(
       ({ client, token }) => {
         aiClientToken = token;
         return client;
@@ -232,7 +234,7 @@ function resetSdkClient(): void {
  * Bénéficie de la config validée (token exigé, retries sur régénération)
  * et de la détection d'obsolescence avec réarmement du disjoncteur.
  */
-export async function getZaiSdkClient(): Promise<any> {
+export async function getZaiSdkClient(): Promise<SdkClientLike> {
   return getClient();
 }
 

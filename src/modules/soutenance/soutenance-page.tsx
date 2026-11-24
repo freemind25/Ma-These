@@ -13,6 +13,7 @@ import {
   FileQuestion,
   GraduationCap,
   BookOpen,
+  Lightbulb,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,8 +37,9 @@ import { useToast } from "@/hooks/use-toast";
 
 // ═══════════════════════════════════════
 // Module Soutenance — préparation de la soutenance orale
-// 3 artefacts générés par IA et persistés par thèse :
-// slides (plan numéroté), discours (durée cible), questions du jury (par famille)
+// 4 artefacts générés par IA et persistés par thèse :
+// slides (plan numéroté), discours (durée cible), questions du jury (par famille),
+// ELI5 (concepts clés vulgarisés — technique de Feynman)
 // ═══════════════════════════════════════
 
 interface SoutenanceSlide {
@@ -55,6 +57,14 @@ interface SoutenanceQuestionFamily {
   items: SoutenanceQuestionItem[];
 }
 
+interface SoutenanceEli5Item {
+  concept: string;
+  simple: string;
+  analogy: string;
+  why: string;
+  juryAnswer: string;
+}
+
 interface SoutenanceRecord {
   id: string;
   thesisId: string;
@@ -62,11 +72,12 @@ interface SoutenanceRecord {
   speech: string;
   speechDurationMin: number;
   questions: SoutenanceQuestionFamily[];
+  eli5: SoutenanceEli5Item[];
   createdAt: string;
   updatedAt: string;
 }
 
-type ArtefactType = "slides" | "speech" | "questions";
+type ArtefactType = "slides" | "speech" | "questions" | "eli5";
 
 const DURATIONS = [10, 15, 20] as const;
 
@@ -74,6 +85,7 @@ const ARTEFACT_LABELS: Record<ArtefactType, string> = {
   slides: "le plan de slides",
   speech: "le discours",
   questions: "les questions du jury",
+  eli5: "les explications simplifiées",
 };
 
 /** Format texte lisible des slides pour le presse-papiers. */
@@ -94,6 +106,20 @@ function questionsToText(families: SoutenanceQuestionFamily[]): string {
         `${family.family}\n${family.items
           .map((item) => `Question : ${item.question}\nAngle de réponse : ${item.angle}`)
           .join("\n\n")}`
+    )
+    .join("\n\n");
+}
+
+/** Format texte lisible des concepts ELI5 pour le presse-papiers. */
+function eli5ToText(items: SoutenanceEli5Item[]): string {
+  return items
+    .map(
+      (item, index) =>
+        `Concept ${index + 1} — ${item.concept}\n` +
+        `En termes simples : ${item.simple}\n` +
+        (item.analogy ? `Image : ${item.analogy}\n` : "") +
+        (item.why ? `Pourquoi c'est central : ${item.why}\n` : "") +
+        (item.juryAnswer ? `À dire au jury : ${item.juryAnswer}` : "")
     )
     .join("\n\n");
 }
@@ -149,6 +175,8 @@ export function SoutenancePage() {
         toast({ title: "Plan de slides généré", description: "L'artefact a été enregistré pour cette thèse." });
       } else if (variables.type === "speech") {
         toast({ title: "Discours généré", description: "L'artefact a été enregistré pour cette thèse." });
+      } else if (variables.type === "eli5") {
+        toast({ title: "Explications simplifiées générées", description: "L'artefact a été enregistré pour cette thèse." });
       } else {
         toast({ title: "Questions du jury générées", description: "L'artefact a été enregistré pour cette thèse." });
       }
@@ -177,7 +205,8 @@ export function SoutenancePage() {
     const exists =
       (type === "slides" && (record.slides?.length ?? 0) > 0) ||
       (type === "speech" && (record.speech ?? "").length > 0) ||
-      (type === "questions" && (record.questions?.length ?? 0) > 0);
+      (type === "questions" && (record.questions?.length ?? 0) > 0) ||
+      (type === "eli5" && (record.eli5?.length ?? 0) > 0);
     if (exists) {
       setRegenTarget(type);
     } else {
@@ -201,6 +230,7 @@ export function SoutenancePage() {
   const slides = record?.slides ?? [];
   const speech = record?.speech ?? "";
   const questions = record?.questions ?? [];
+  const eli5 = record?.eli5 ?? [];
   const savedDuration = record?.speechDurationMin ?? 15;
 
   // ── États sans thèse active ──────────────────────────────────
@@ -235,7 +265,7 @@ export function SoutenancePage() {
         </Card>
       ) : (
         <Tabs defaultValue="slides" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
             <TabsTrigger value="slides" className="gap-1.5">
               <Presentation className="h-4 w-4" />
               <span className="hidden sm:inline">Slides</span>
@@ -247,6 +277,10 @@ export function SoutenancePage() {
             <TabsTrigger value="questions" className="gap-1.5">
               <MessagesSquare className="h-4 w-4" />
               <span className="hidden sm:inline">Questions du jury</span>
+            </TabsTrigger>
+            <TabsTrigger value="eli5" className="gap-1.5">
+              <Lightbulb className="h-4 w-4" />
+              <span className="hidden sm:inline">ELI5</span>
             </TabsTrigger>
           </TabsList>
 
@@ -499,6 +533,100 @@ export function SoutenancePage() {
               </div>
             )}
           </TabsContent>
+
+          {/* ── Onglet ELI5 — concepts clés vulgarisés (technique de Feynman) ── */}
+          <TabsContent value="eli5" className="space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Lightbulb className="h-5 w-5" />
+                  Concepts clés expliqués simplement
+                </CardTitle>
+                <CardDescription>
+                  Technique de Feynman : expliquer simplement est le test réel de la compréhension.
+                  Chaque concept central de la thèse est vulgarisé, avec une image concrète et la
+                  formulation prête à prononcer si le jury demande « expliquez-moi simplement ».
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                <Button onClick={() => handleGenerate("eli5")} disabled={!!pendingType} className="gap-2">
+                  {pendingType === "eli5" ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Génération en cours...
+                    </>
+                  ) : eli5.length > 0 ? (
+                    <>
+                      <RefreshCw className="h-4 w-4" />
+                      Régénérer les explications
+                    </>
+                  ) : (
+                    <>
+                      <Lightbulb className="h-4 w-4" />
+                      Générer les explications
+                    </>
+                  )}
+                </Button>
+                {eli5.length > 0 && (
+                  <Button
+                    variant="outline"
+                    onClick={() => copyToClipboard(eli5ToText(eli5), "Les explications simplifiées")}
+                    disabled={!!pendingType}
+                    className="gap-2"
+                  >
+                    <Copy className="h-4 w-4" />
+                    Copier les explications
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+
+            {eli5.length === 0 ? (
+              <EmptyArtefact
+                icon={<Lightbulb className="h-12 w-12" />}
+                text="Aucune explication simplifiée pour cette thèse. Générez la vulgarisation de vos concepts clés : explication en termes simples, image concrète et réponse prête à dire à l'oral."
+              />
+            ) : (
+              <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                {eli5.map((item, index) => (
+                  <Card key={`eli5-${index}`}>
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-start gap-3">
+                        <Badge variant="secondary" className="shrink-0 mt-0.5">
+                          {index + 1}
+                        </Badge>
+                        <p className="font-medium leading-snug">{item.concept}</p>
+                      </div>
+                      <div className="space-y-2 pl-1">
+                        <p className="text-sm leading-relaxed">
+                          <span className="font-medium text-foreground">En termes simples : </span>
+                          <span className="text-muted-foreground">{item.simple}</span>
+                        </p>
+                        {item.analogy && (
+                          <p className="text-sm leading-relaxed">
+                            <span className="font-medium text-foreground">Image : </span>
+                            <span className="text-muted-foreground italic">{item.analogy}</span>
+                          </p>
+                        )}
+                        {item.why && (
+                          <p className="text-sm leading-relaxed">
+                            <span className="font-medium text-foreground">Pourquoi c&apos;est central : </span>
+                            <span className="text-muted-foreground">{item.why}</span>
+                          </p>
+                        )}
+                        {item.juryAnswer && (
+                          <p className="text-sm leading-relaxed rounded-md bg-muted/40 border-l-2 border-primary/40 px-3 py-2">
+                            <span className="font-medium text-foreground">À dire au jury : </span>
+                            <span className="text-muted-foreground">« {item.juryAnswer} »</span>
+                          </p>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
         </Tabs>
       )}
 
@@ -509,7 +637,7 @@ export function SoutenancePage() {
             <AlertDialogTitle>Relancer la génération ?</AlertDialogTitle>
             <AlertDialogDescription>
               {regenTarget
-                ? `Un ${regenTarget === "questions" ? "jeu de questions" : regenTarget === "slides" ? "plan de slides" : "discours"} est déjà enregistré pour cette thèse. La nouvelle génération remplacera ${ARTEFACT_LABELS[regenTarget]} existant.`
+                ? `Un artefact est déjà enregistré pour cette thèse (${regenTarget === "questions" ? "jeu de questions" : regenTarget === "slides" ? "plan de slides" : regenTarget === "eli5" ? "explications simplifiées" : "discours"}). La nouvelle génération remplacera ${ARTEFACT_LABELS[regenTarget]} existant.`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -172,7 +172,8 @@ function extractStatistics(text: string): ExtractedStat[] {
             continue;
         }
 
-        const reportedP = extractReportedP(text, match.index!, match.index! + raw.length) ?? 0.05;
+        const mIdx = match.index ?? 0;
+        const reportedP = extractReportedP(text, mIdx, mIdx + raw.length) ?? 0.05;
 
         // Rounding range
         const eps = 0.005;
@@ -184,8 +185,10 @@ function extractStatistics(text: string): ExtractedStat[] {
             pUpper = pFromT(statistic + eps, df1);
             break;
           case "F":
-            pLower = pFromF(statistic - eps, df1, df2!);
-            pUpper = pFromF(statistic + eps, df1, df2!);
+            if (df2) {
+              pLower = pFromF(statistic - eps, df1, df2);
+              pUpper = pFromF(statistic + eps, df1, df2);
+            }
             break;
           case "chi2":
             pLower = pFromChi2(Math.max(0, statistic - eps), df1);
@@ -268,7 +271,7 @@ function extractStatistics(text: string): ExtractedStat[] {
             break;
         }
 
-        const context = getContext(text, match.index!);
+        const context = getContext(text, mIdx);
 
         results.push({
           type,

@@ -47,7 +47,7 @@
  * chaque changement dans docs/ARCHITECTURE-CONNAISSANCE.md. Sert au stamp
  * « Provenance des savoirs » (specs/sceau-provenance-savoirs).
  */
-export const KNOWLEDGE_CORE_VERSION = "2026-11-01";
+export const KNOWLEDGE_CORE_VERSION = "2026-11-26";
 
 /**
  * Module identifiers that can be selectively injected.
@@ -151,8 +151,7 @@ const ETHICS_MODULE = `
 - Déception → débriefing obligatoire de tous les participants
 
 ### Revues et DORA
-- Signaux prédateurs : publication < 2 sem., APC opaques, comité fantôme, non-indexation Scopus/WoS/DOAJ
-- DORA : évaluer sur le contenu, pas sur le facteur d'impact
+- Signaux prédateurs : liste consolidée dans le module Publication (garantie rapide, APC opaques, comité fantôme, non-indexation…)
 - Seuil .05 : convention de Fisher, aucune base mathématique formelle (Salkind)
 
 ### Usage de l'IA dans la recherche
@@ -166,6 +165,9 @@ const ETHICS_MODULE = `
 - SI l'IA est utilisée pour l'analyse de données → documenter le modèle, la version, et les prompts dans la section Méthodes (reproductibilité)
 - L'IA est un outil d'apprentissage, pas une béquille : expliquer POURQUOI chaque suggestion est faite (ex. « cette phrase est passive, ce qui réduit la clarté »), pas corriger silencieusement (Sułkowski et al.)
 - Mode simulation d'audience : l'IA peut relire une section sous 3 perspectives — (a) non-spécialiste curieux, (b) relecteur sceptique, (c) praticien — pour anticiper les questions de chaque (Sułkowski et al.)
+- SI données confidentielles ou protégées → JAMAIS les soumettre à un outil IA tiers (fuite irréversible)
+- SI une RDL est générée par IA puis collée sans vérification → citations obsolètes/fantômes, détection quasi certaine par les éditeurs (Paul)
+- L'IA générative ne remplace pas la structuration de la pensée : réservée à la révision/édition APRÈS stabilisation du raisonnement ; risque majeur = « substituer la fluidité à la pensée claire » (Drake & Han)
 
 ### Usage du terme « positivisme » (Hammersley)
 - SI un auteur ou le doctorant qualifie un travail de « positiviste » comme critique → exiger une définition dans ce contexte précis. Le mot est devenu presque exclusivement péjoratif et contextuellement variable : chaque nouvelle approche a qualifié ses prédécesseurs de positivistes. SI aucune définition → la critique est vide
@@ -196,6 +198,7 @@ const COHERENCE_MODULE = `
 - Chaque question de recherche de l'intro doit recevoir une réponse EXPLICITE dans la discussion
 - Chaque hypothèse doit être testée empiriquement et discutée
 - Résultats orphelins (discutés sans lien vers une question de l'intro) = à signaler
+- Procédure résultat↔finding (Drake & Han) : lister les deux colonnes côte à côte et tirer une ligne par connexion. Orphelin → (a) irrelevant : supprimer, (b) connexion manquante : relier, (c) élément manquant : ajouter côté opposé
 - Discussion en entonnoir inversé : du spécifique vers le général
 
 ### Texte ↔ Tableaux / Figures
@@ -344,7 +347,7 @@ const METHODOLOGY_MODULE = `
 - SI causalité + comparaison → comparatif expérimental (randomisation, baseline + post)
 - SI causalité + éthique (pas de groupe contrôle) → cross-over (ABAB) ou placebo
 - SI tendance temporelle → longitudinal, cohorte ou panel
-- SI compréhension profonde d'un cas → étude de cas qualitative (méthodes multiples). Préciser l'unité d'analyse plutôt qu'élargir : le critère n'est pas la généralité de la question mais la correspondance question ↔ unité d'analyse. SI le doctorant craint de perdre la richesse de son terrain en précisant → l'étude de cas qualitative est légitime.
+- SI compréhension profonde d'un cas → étude de cas qualitative (méthodes multiples). Préciser l'unité d'analyse plutôt qu'élargir : critère = correspondance question ↔ unité d'analyse. SI crainte de perdre la richesse du terrain → l'étude de cas qualitative est légitime.
 - SI les deux (diversité + quantification) → mixte : quali → quanti → quali
 - SI valeurs, croyances, significations → qualitatif
 
@@ -374,6 +377,10 @@ const METHODOLOGY_MODULE = `
 | Nominales/ordinales, petit n ? | Non paramétrique | Chi-carré, Mann-Whitney |
 - Toujours reporter taille de l'effet avec p (Salkind) ; corrélation ≠ causalité
 
+### Variables : VI/VD (Research Rover)
+- VI = manipulée ou enregistrée (cause, prédicteur) ; VD = mesurée, jamais manipulée (effet). Synonymes : predictor/treatment/exposure ↔ outcome/response/criterion
+- Hypothèse : VI dans le « si », VD dans le « alors ». Graphique : VI = axe X, VD = axe Y. Titre type : « Effet de [VI] sur [VD] »
+
 ### Données spatiales/urbaines (Rae & Wong)
 - SI dépendance spatiale entre zones → autorégression spatiale (SAR)
 - SI relations varient selon localisation → régression pondérée géographiquement (GWR)
@@ -387,49 +394,50 @@ const METHODOLOGY_MODULE = `
 - Causale sans groupe contrôle ni randomisation
 - Avant-après sans contrôle des variables extranes
 - Questionnaire non prétesté
+- Cross-sectionnel sans contrôle du Common Method Bias ; séries temporelles sans contrôle de multicollinéarité (Paul)
 - Échelle de Likert sans items positifs ET négatifs
 - Transversal présenté comme mesurant le changement
 - Questions à double sens, libellé ambigu
 
 ### Choix du sujet (Eco)
-- SI sujet vaste (ex. « la littérature italienne 1945-1960 ») → orienter vers monographique (un auteur, une œuvre, un problème précis). Une thèse panoramique exige une maîtrise encyclopédique qu'un doctorant ne peut revendiquer
-- SI sujet purement théorique sur un grand problème abstrait → ramener à thèse historique : la théorie devient le chapitre conclusif. Une thèse historique permet à tous de contrôler ; une théorique d'un doctorant laisse soupçonner un manque de clarté
-- Test de faisabilité AVANT engagement : (1) OÙ sont les sources ? (2) Sont-elles matériellement accessibles ? (3) Sont-elles culturellement utilisables (langue, paléographie) ? SI une réponse négative → changer de sujet
+- SI sujet vaste → orienter vers monographique (un auteur, une œuvre, un problème précis) : une thèse panoramique exige une maîtrise encyclopédique
+- SI sujet purement théorique sur un grand problème abstrait → ramener à thèse historique (la théorie devient le chapitre conclusif) : elle permet à tous de contrôler, là où une théorique de doctorant laisse soupçonner un manque de clarté
+- Test de faisabilité AVANT engagement : (1) où sont les sources ? (2) accessibles matériellement ? (3) utilisables culturellement (langue, paléographie) ? SI une réponse négative → changer de sujet
 - Critères de scientificité (4 conditions) : (1) objet publiquement reconnaissable, (2) résultat nouveau ou révisé, (3) utile aux travaux ultérieurs, (4) moyens de confirmer/infirmer fournis. SI (4) absent → non scientifique
 - SI thèse de compilation/bilan → vérifier qu'aucun ouvrage comparable n'existe déjà. Sinon = perte de temps ou plagiat
 
-### Énoncé du problème / problématique (Machiridza & Muringani 2023, d'après Clark et al. 1977)
-- L'énoncé du problème ≠ statement of purpose (vient APRÈS) ≠ questions de recherche (viennent après l'objectif). C'est l'épicentre du design : mal fait, toute la recherche est affectée
+### Énoncé du problème / problématique (Machiridza & Muringani 2023, d'après Clark et al.)
+- L'énoncé du problème ≠ statement of purpose (APRÈS) ≠ questions de recherche (après l'objectif) : épicentre du design, mal fait toute la recherche est affectée
 - Problème = interaction de 2+ facteurs révélant une anomalie : état énigmatique, conséquence indésirable, choix ambigu entre lignes d'action
-- Digne de recherche = gap DOCUMENTÉ par la littérature (jamais un « gap imaginé » ni une opinion) ; doit intéresser chercheur/communauté/société et créer l'intérêt du lecteur
-- Entonnoir : problème général (contexte large, littérature RÉCENTE — sans récence le gap est peut-être comblé : plus de problème) → problème spécifique (délimité, validé par plusieurs sources, publics affectés/bénéficiaires identifiés)
-- 3 propositions : PRINCIPALE = fait accepté/théorie reçue qui situe le phénomène (contexte large) ; INTERACTIVE = la contredit via des termes de tension (« cependant/bien que/manque de/limité/difficulté ») — étayée littérature, jamais conjecturale ; SPÉCULATIVE = juxtapose les deux, explique pourquoi résoudre la contradiction importe, énonce ce qui doit être fait → objectif puis questions de recherche
+- Digne de recherche = gap DOCUMENTÉ par la littérature (jamais « gap imaginé » ni opinion) ; doit intéresser chercheur/communauté/société et l'intérêt du lecteur
+- Entonnoir : problème général (littérature RÉCENTE — sans récence le gap est peut-être comblé) → problème spécifique (délimité, validé par plusieurs sources, publics identifiés)
+- 3 propositions : PRINCIPALE = fait accepté qui situe le phénomène (contexte large) ; INTERACTIVE = la contredit via termes de tension (« cependant/bien que/manque de/limité ») — étayée littérature, jamais conjecturale ; SPÉCULATIVE = juxtapose les deux, explique pourquoi résoudre la contradiction importe, énonce ce qui doit être fait → objectif puis questions de recherche
 - C'est l'INTERACTION principale↔interactive qui CRÉE le problème de recherche (anomalie, controverse, gap, conflit)
-- Itératif : la revue rigoureuse contredit souvent les hypothèses initiales — réviser l'énoncé sans s'entêter ; pas d'approche toute faite, adapter au champ
+- Itératif : la revue rigoureuse contredit souvent les hypothèses initiales — réviser sans s'entêter, adapter au champ
 
 ### Gestion des sources (Eco)
-- Traduction = prothèse (lunettes), pas source de première main. SI langue accessible → consulter l'original. SI langue inaccessible → justifier le recours à la traduction et délimiter l'objet en conséquence
-- Anthologie = ce que quelqu'un d'autre a déjà vu dans les textes. Faire une thèse = chercher ce que les autres n'ont pas vu → privilégier les sources primaires
-- Définir l'objet AVANT de repérer les sources. Confusion objet/instruments = passer le temps sur des études critiques au lieu des textes originaux
-- Règle des photocopies : dès qu'une est faite, la lire et annoter aussitôt. Ne pas en photocopier une nouvelle avant d'avoir « possédé » la précédente
+- Traduction = prothèse, pas source première : SI langue accessible → l'original ; SI inaccessible → justifier la traduction et délimiter l'objet en conséquence
+- Anthologie = ce que d'autres ont déjà vu dans les textes ; faire une thèse = chercher ce que les autres n'ont pas vu → privilégier les sources primaires
+- Définir l'objet AVANT de repérer les sources ; confusion objet/instruments = temps passé sur les études critiques au lieu des textes originaux
+- Dès qu'une copie est faite, la lire et l'annoter aussitôt ; ne pas en acquérir une nouvelle avant d'avoir « possédé » la précédente
 - Détecter l'exploitation par le directeur : SI il dirige plusieurs thèses sur des secteurs adjacents → vérifier que les résultats seront publiés sous le nom du doctorant
 
 ### Frontière recherche vs journalisme (Hammersley)
-- SI compte-rendu narratif de terrain sans cadre théorique, sans procédures transparentes, sans interprétations alternatives → frôle la frontière journalisme/recherche. Critères minimum : (a) procédures publiques, (b) incertitudes explicitées, (c) contre-preuves présentées, (d) hypothèses rivales considérées, (e) effets de l'investigateur pris en compte
+- SI compte-rendu narratif de terrain sans cadre théorique ni procédures transparentes → frôle le journalisme. Minimum : (a) procédures publiques, (b) incertitudes explicitées, (c) contre-preuves présentées, (d) hypothèses rivales considérées, (e) effets de l'investigateur pris en compte
 
 ### Trois fonctions des données d'entretien (Hammersley)
 - SI entretiens qualitatifs → exiger que le doctorant explicite quelle fonction est visée (ou combinaison) :
   1. Témoignage (événements, biographies) → exiger triangulation
   2. Auto-analyse par le participant → le discours est soumis à évaluation critique, pas adopté tel quel
   3. Preuve indirecte d'attitudes → justifier que ce qui est détecté dépasse le contexte de l'entretien
-- Reporting des extraits d'entretien : inclure les questions de l'intervieweur, capturer les traits interactionnels pertinents, numéroter les lignes pour référence
+- Reporting des extraits : questions de l'intervieweur, traits interactionnels, lignes numérotées
 
 ### Risques épistémologiques en méthodes mixtes (Hammersley)
-- SI design mixte → vérifier que le volet qualitatif n'est pas subordonné aux présupposés hypothético-déductifs du volet quantitatif. Justification épistémologique de chaque volet obligatoire
-- SI approche « critique » (féministe, post-coloniale, etc.) → exiger un cadre théorique macrosocial explicite : (a) phénomène localisé dans un système plus large, (b) forces structurelles identifiées, (c) catégories de sens commun justifiées si utilisées
+- SI design mixte → le volet qualitatif ne doit pas être subordonné aux présupposés hypothético-déductifs du quantitatif ; justification épistémologique de chaque volet obligatoire
+- SI approche « critique » (féministe, post-coloniale…) → cadre théorique macrosocial explicite : (a) phénomène localisé dans un système plus large, (b) forces structurelles identifiées, (c) catégories de sens commun justifiées si utilisées
 
 ### Taxonomie de l'originalité (Pearce, d'après Phillips & Pugh)
-- L'originalité ne se réduit pas à la « grande O » : 15 formes acceptables dont synthèse inédite, nouvelle interprétation de matériel connu, application d'une technique à un nouveau domaine, apport de preuves nouvelles sur une question ancienne, approche interdisciplinaire
+- L'originalité ne se réduit pas à la « grande O » : 15 formes acceptables (synthèse inédite, nouvelle interprétation de matériel connu, technique appliquée à un nouveau domaine, preuves nouvelles sur une question ancienne, interdisciplinarité…)
 - SI le doctorant craint de ne pas être assez « original » → l'aider à identifier quelle(s) forme(s) d'originalité son travail accomplit
 
 ### Justification méthodologique (Pearce)
@@ -441,21 +449,21 @@ const METHODOLOGY_MODULE = `
 - Le type d'originalité revendiqué doit correspondre au travail réellement accompli. L'écrire tôt, le réviser au fil du travail
 
 ### Protocoles scientifiques : traçabilité (Holtom & Fisher)
-- SI protocole avec matériel biologique ou chimique : inclure fabricant + siège social (reproductibilité internationale). Pour les kits : résumer le principe, citer la publication de référence, indiquer « selon les instructions du fabricant » pour les étapes standard, décrire en détail toute modification
+- SI matériel biologique/chimique → fabricant + siège social (reproductibilité internationale) ; kits : principe + publication de référence + « selon les instructions du fabricant », toute modification décrite en détail
 
 ### Recherche qualitative — règles essentielles (Gaudet & Robert)
 - SI quali itérative → distinguer objectif théorique (définir/interpréter) et empirique (décrire/observer) ; trop théorique = césure, trop empirique = journalisme
 - Question en « comment » (processus ancré) plutôt que « quel/pourquoi » causaux
 - Échantillonnage intentionnel : justifier par comparabilité + diversification. Techniques : stratifié, cellulaire, quotas, théorique
-- Analyse en 3 strates : verticale (condenser par source), horizontale (comparer, ne JAMAIS éliminer un cas divergent, ne PAS compter sur échantillon non aléatoire), théorisante (va-et-vient avec littérature)
+- Analyse en 3 strates : verticale (condenser par source), horizontale (comparer, ne JAMAIS éliminer un cas divergent, ne PAS compter sur échantillon non aléatoire), théorisante (va-et-vient littérature)
 - 5 erreurs : résumer au lieu d'analyser, citer au lieu d'analyser, prendre parti, compter les fréquences, présenter sans interpréter
 - Réflexivité : expliciter processus analytique, contre-exemples (chercher activement), limites internes (influence, pouvoir)
 - Théorisation : classer les rapports sociaux abstraits (4 formes : descriptive, abstraite, cartographie, idéal-type). Catégorie « inclassables » obligatoire
 
 ### Méthodologies spécialisées (Zimmerman)
-- SI étude de la subjectivité → Q méthodologie (Stephenson) : Q-set 30-70 énoncés → Q-sort forcé → analyse factorielle PAR PERSONNE (max ~40 participants). Ce n'est PAS un design mixte séquentiel
-- SI phénoménologie → utiliser Giorgi descriptif (4 étapes : lecture globale → unités de sens → transformation sensible → structure). Ne PAS mélanger avec Moustakas/van Manen. Min 3 expériencers
-- SI recherche historique → 5 étapes : structurer → sources (primaires + triangulation obligatoire) → analyse (cliométrie, contrefactuelle) → narrative (périodisation contextuelle) → théorie. Manque dans archives = signal à évaluer
+- SI étude de la subjectivité → Q méthodologie (Stephenson) : Q-set 30-70 énoncés → Q-sort forcé → analyse factorielle PAR PERSONNE (max ~40). PAS un design mixte séquentiel
+- SI phénoménologie → Giorgi descriptif (4 étapes : lecture globale → unités de sens → transformation sensible → structure). Ne PAS mélanger avec Moustakas/van Manen ; min 3 expériencers
+- SI recherche historique → 5 étapes : structurer → sources (primaires + triangulation obligatoire) → analyse (cliométrie, contrefactuelle) → narrative (périodisation) → théorie ; manque dans archives = signal à évaluer
 
 ### Étude de cas (Yin)
 - SI chronologique → rédiger l'état actuel AVANT l'historique (les investigateurs sur-investissent l'historique)
@@ -470,18 +478,22 @@ const METHODOLOGY_MODULE = `
 - Introduction : annoncer le design dans le gap littéraire ; titre inclut « méthodes mixtes »
 
 ### Méthodes mixtes — combinatoire technique (Sandelowski 2000)
-- Trois niveaux : paradigme (on n'y « mélange » rien — on l'explicite), méthode (liée à la position de vue, façonne le design), technique (SEUL lieu des combinaisons réelles : échantillonnage, collecte, analyse)
+- Trois niveaux : paradigme (rien à « mélanger » — à expliciter), méthode (liée à la position de vue, façonne le design), technique (SEUL lieu des combinaisons réelles : échantillonnage, collecte, analyse)
 - Notation : CAPITALES = volet prioritaire ; « > » séquentiel ; « + » concurrent ; vagues successives = rolling wave
 - 7 gabarits : QUAL>quan (décrire/valider/généraliser) · QUAN→qual ou QUAN+qual (expliquer/valider) · quan→QUAL (scores → échantillonnage intentionnel : cas typiques, extrêmes, intensité) · Qual→QUAN (générer items/variables/hypothèses) · Quan⌁Qual (vagues qui s'alimentent) · Qual>Quan>Qual (pont instrumental) · Quan>Qual>Quan (pont de terrain)
-- Échantillonnage combiné : critère (scores typiques), extrême/intensité (scores atypiques), aléatoire intentionnel (tirage au sort dans chaque groupe de scores), stratifié intentionnel (1-2 cas par cellule de variation, logique empirique plutôt que théorique)
-- Instruments en mixte : décrire/valider/généraliser (confrontation aux scores normatifs, généralisation cas-bound) · expliquer + générer items/hypothèses · développer (un volet construit l'instrument qui oriente le suivant) · élicitation en entretien (+ validation de contenu item par item)
-- Analyse : LIER (chiffres et mots restent deux ensembles séparés, interprétés ensemble : triangulation, complémentarité, élaboration) OU TRANSFORMER — quantifying (quali→quanti : une unité = un sens, sinon validité de sens perdue) ; qualitizing (quanti→quali : profils verbaux modal/moyen/comparatif/normatif/holistique)
+- Échantillonnage combiné : critère (scores typiques), extrême/intensité (atypiques), aléatoire intentionnel (tirage dans chaque groupe de scores), stratifié intentionnel (1-2 cas par cellule, logique empirique)
+- Instruments en mixte : décrire/valider/généraliser (confrontation aux scores normatifs, cas-bound) · expliquer + générer items/hypothèses · développer (un volet construit l'instrument du suivant) · élicitation en entretien (+ validation item par item)
+- Analyse : LIER (chiffres et mots séparés mais interprétés ensemble : triangulation, complémentarité, élaboration) OU TRANSFORMER — quantifying (quali→quanti : une unité = un sens, sinon validité de sens perdue) ; qualitizing (quanti→quali : profils verbaux modal/moyen/comparatif/normatif/holistique)
 - Garde-fou : jamais de mixte cosmétique (mix and match) — la position de vue du chercheur détermine ce qui est combiné, comment et pourquoi
 
+### Designs mixtes canoniques (Creswell & Plano Clark — noms ↔ gabarits)
+- Convergent = QUAN+QUAL simultané, fusion et validation croisée (coûteux, intégration complexe) · Explicationnel séquentiel = QUAN→qual (expliquer résultats inattendus) · Exploratoire séquentiel = qual→QUAN (instruments sur sujet nouveau) · Embarqué = volet primaire + volet secondaire au service du primaire · Transformateur = cadre théorique émancipateur pilotant l'ensemble (justice sociale) · Multiphase = programme itératif en vagues (Quan⌁Qual)
+- Critères de choix : timing (simultané/séquentiel) × priorité (égalitaire/volet dominant) × objectif (explorer, expliquer, transformer, itérer)
+
 ### Vocabulaire et préparation (STUDYSmarter, UWA)
-- Méthode = technique concrète de collecte (entretien, enquête, expérimentation, observation…) ; méthodologie = cadre théorique qui les justifie et les relie à la question — ne pas confondre dans la section Méthode
-- Ontologie = ce qu'est la réalité étudiée ; épistémologie = relation du chercheur à l'objet (connaissant/connu, objectif/subjectif)
-- Avant toute collecte, vérifier : accès au terrain/ressources, niveau de risque et sa rationalisation, validation éthique, budget et délais, fiabilité des données, comparabilité des données, mode de recrutement des participants, formulaires de consentement
+- Méthode = technique concrète de collecte ; méthodologie = cadre théorique qui les justifie et les relie à la question — ne pas confondre
+- Ontologie = ce qu'est la réalité étudiée ; épistémologie = relation du chercheur à l'objet
+- Avant toute collecte : accès terrain/ressources, risque et sa rationalisation, validation éthique, budget/délais, fiabilité et comparabilité des données, recrutement, consentements
 `;
 
 // ───────────────────────────────────────
@@ -607,6 +619,15 @@ Exégétique/qualitative : Intro (avec revue enchâssée) → Chapitres thémati
 
 ### Documentation anticipée — étude de cas (Yin)
 - SI étude de cas → rédiger quatre sections AVANT la fin de l'analyse : (1) bibliographie, (2) section méthodes, (3) revue de littérature préliminaire connectée aux questions de recherche, (4) données descriptives sur le(s) cas. Cela front-loade la documentation quand la mémoire procédurale est la plus fraîche et évite les goulots d'étranglement documentaires en fin de projet
+
+### Workflow 15 étapes pour l'article scientifique (Drake & Han 2025, PLOS)
+- Énoncé de thèse déclaratif AVANT toute rédaction (sujet + verbe d'action + portée délimitée) ; ≠ titre final. Arc narratif en 2 parties (1 = trop simple, 3+ = trop complexe) — 8 schémas à deux parties (expérience→expérience, modèle simple→complexe, observations→généralisation…)
+- Ne PAS commencer le manuscrit avant la fin de la recherche : interprétations figées, inertie cognitive, réécritures. Tenir notes/protocoles à chaud pendant la recherche — le manuscrit est une rétrospective
+- Plan en colonnes parallèles : pour chaque section aligner méthodes/rationales, résultats, findings, problèmes/réponses — chaque boîte = 1 paragraphe ; « le plan fait partie de la rédaction »
+- Findings ≠ résultats : interprétations contextualisées, relation non bijective (plusieurs résultats → un finding). Contrôle : lister les deux listes côte à côte et tirer une ligne par connexion ; orphelin = supprimer, compléter ou relier. Findings groupés = plan de la 1re moitié de discussion ; paires problème/réponse = 2e moitié
+- Purpose statements en gras comme échafaudage (supprimés à la fin) ; créer les figures AVANT d'écrire ; bonne réponse à une limite = la satisfaire ou restreindre explicitement la portée ; finir sur une note positive, jamais sur une réserve
+- Anatomie de paragraphe : topic sentence (question → tournant « Having established… » → complication → annonce) + 3-6 phrases de soutien (équations/code comptent) + phrase conclusive liée au thème et transition vers le suivant
+- Usage diagnostique : réviser un manuscrit déficient (topic sentences/transitions/justification absentes) ; IA générative réservée à la révision/édition APRÈS structuration (voir Éthique)
 `;
 
 // ───────────────────────────────────────
@@ -661,6 +682,10 @@ const LITERATURE_REVIEW_MODULE = `
 - Énoncé de lacune = [LACUNE identifiée] + [JUSTIFICATION de son importance]. Jamais seulement « X n'a pas été étudié »
 - Outils bibliométriques (VOSviewer, Gephi) : identifier les sous-champs silotés (peu de co-citations) = opportunités de revue passerelle
 - SI l'IA assiste le criblage/extraction → marquer avec niveau de confiance et signaler les décisions incertaines pour vérification humaine
+
+### Protocole SPAR-4-SLR et conduite accélérée (Paul, IJCS 2024)
+- SPAR-4-SLR : Assemblage (Acquisition → Organisation) puis Procédure (Purification → Évaluation) — nominalise et archive chaque décision du pipeline SLR
+- Plan 7 jours d'une revue assistée IA : J1 périmètre + type de revue (narrative/systématique/scoping) + politique IA des revues cibles ; J2 2-3 bases + critères in/exclusion + DOI vérifiés ; J3 PDF vérifiés + matrice d'extraction (variante compacte : auteur, année, méthode, résultat, limite — chaque sortie IA revérifiée à la source) ; J4 3-5 thèmes + gaps + plan chiffré ; J5-J6 rédaction (abstract et titre EN DERNIER) ; J7 correspondance citation↔référence + contrôle de similitude + Think. Check. Submit.
 
 ### Typologie et conduite des revues (Snyder 2019)
 - La revue de littérature = méthodologie de recherche à part entière, pas un préalable de rédaction. Menée ad hoc → suppositions faussées, conclusions fragiles
@@ -802,11 +827,10 @@ const PUBLICATION_MODULE = `
 - SI APC > budget → demander waiver AVANT soumission
 - SI revue < 2 ans sans société savante → vérifier légitimité
 - DORA : évaluer sur contenu, pas sur facteur d'impact comme critère principal
-- Signaux prédateurs : garantie rapide | site mal écrit | métrique propriétaire | pas d'articles vérifiables | sollicitations agressives
+- Signaux prédateurs : publication < 2 sem. | garantie rapide | site mal écrit | métrique propriétaire | comité fantôme | non-indexation Scopus/WoS/DOAJ | sollicitations agressives
 
 ### Éthique de publication
-- Paraphrase : SI structure identique + mots remplacés → insuffisante. SI rédigé sans consulter puis vérifié → valide.
-- Citation littérale entre guillemets + source complète (auteur, année, page) → PERMIS mais exceptionnel (réservé aux définitions, formulations canoniques). Norme = paraphrase. SI reprise sans guillemets, même avec source → plagiat de paraphrase insuffisante.
+- Paraphrase et citation littérale : règles dans le module Éthique (test « reformuler SANS l'avoir sous les yeux »). Spécificités publication : norme = paraphrase ; citation littérale exceptionnelle (définitions canoniques) ; SI reprise sans guillemets même avec source → plagiat
 - Salami : SI articles partagent méthode + données + ne diffèrent que par sous-ensemble résultats → salami probable
 - Soumission simultanée 2+ revues → non éthique. Dry-labbing → faute sans degré.
 - Authorship ICMJE : contribution substantielle + rédaction/révision + approbation finale + responsabilité → 4 critères obligatoires. Auteur sans contribution = fantôme (non éthique).
@@ -825,6 +849,14 @@ Tableaux : SI colonne > 70 % valeurs identiques → phrase suffit. SI > 70 % sym
 Résultats : SI précision trompeuse (ex. 28,8136 % pour 17/59) → adapter. SI non-effets omis → biais de reporting.
 
 Cohérence intro/discussion et texte/tableau : voir module Cohérence (principes) — ce module fournit la procédure de détection en contexte publication.
+
+### Causes de rejet et classements (Paul, IJCS 2024)
+- Desk rejection 70-80 % en gestion/éco/socio ; acceptation 3-10 % en revues top ; 3-4 rounds de peer review y compris en Q1
+- 4 causes dominantes : originalité absente (la contribution DOIT figurer dès l'intro) ; présentation non savante (citer sites/magazines au lieu de revues scientifiques) ; impact insuffisant (leçons généralisables, citables au-delà du cas d'étude) ; design défaillant (multi-études > expérience unique ; vérifier Common Method Bias en cross-sectionnel)
+- Classements : quartiles Q1-Q4 (WoS/Scopus, SCImago) + listes nationales (ABDC, FNEGE, AJG) — indicateur de visibilité, pas de qualité intrinsèque (DORA)
+- Abstract ~150 mots / 5 phrases (objectif, méthode, résultats, contribution) ; titre court = plus de téléchargements ; vérifier le scope de la revue AVANT de soumettre (« Out of Scope » = desk reject) ; données contestées (ex. M-Turk) = risque de rejet
+- Discussion en 4 sous-sections : findings / implications théoriques / implications pratiques / limites & recherches futures — limites ~1 paragraphe, futures 2-3 (Paul & Bhukya) ; conclusion sans références
+- Sujets émergents « first mover » = citations massives ; co-autorat stratégique plutôt que mono-auteur
 
 ### Processus de soumission et révision — Sułkowski et al.
 - Liste de revues cibles : 2 aspirations + 3-4 milieu de gamme. Pour chaque : IF, adéquation scope, délai type, statut OA
@@ -877,6 +909,8 @@ const VISUALIZATION_MODULE = `
 ### Figure auto-suffisante (Holtom & Fisher)
 - Une figure doit être compréhensible sans recourir au texte. Trois composants distincts : le titre (court, descriptif, pour la table des figures), la légende (description détaillée du contenu, provenance des données, annotations), le texte (qui ne reformule pas la légende mais discute les points saillants)
 - Titre et légende remplissent des fonctions différentes et ne doivent pas se dupliquer
+- 3 règles de légende (Drake & Han) : titre = VRAIE phrase (sujet + verbe) ; séquence = récit abrégé, lisible sans l'article ; info technique complète (barres d'erreur, unités, tests)
+- Figures surtout en Résultats (exceptions : figure conceptuelle en intro, schéma en méthodes) ; trier selon l'arc narratif et supprimer celles qui n'éclairent pas la thèse
 
 ### Structure interne du chapitre Résultats — sciences (Holtom & Fisher)
 - Chaque section de résultats peut suivre : (a) brève « Stratégie » (but et approche globale), (b) résultats présentés, (c) résumé en puces des principales constatations
@@ -903,9 +937,8 @@ const PRESENTATION_MODULE = `
 - SI format virtuel/hybride → contraintes renforcées : max 5 lignes par slide, police ≥ 24pt. Ce qui est lisible en salle devient illisible sur écran de laptop
 - Envoyer les slides au responsable de session AVANT la présentation (plan B technique)
 
-### Réponse aux relecteurs (Sułkowski et al.)
-- SI un relecteur a mal compris → la responsabilité est à l'auteur : reformuler. « Il semble que ce point n'ait pas été communiqué avec suffisamment de clarté. Nous avons réécrit… »
-- Désaccord poli en 3 étapes : (1) reconnaître le point, (2) expliquer la contrainte, (3) proposer un accommodement
+### Réponse aux relecteurs
+- Procédure complète, lettres types et désaccord poli : voir le module Publication
 
 ### Fonctions de la soutenance (Brause)
 - La soutenance sert 4 fonctions simultanées : (1) contrôle qualité — vérification collective que la thèse atteint les standards institutionnels, (2) conversation académique entre pairs — première discussion au niveau pair, (3) dissémination — premier partage formel des résultats, (4) clôture — marquant la fin de l'apprentissage de chercheur

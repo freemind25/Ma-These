@@ -179,7 +179,7 @@ export function FeuilleRouteAgilePage() {
   });
 
   const activeSprint = activeSprintData?.data ?? null;
-  const stories = activeSprint?.stories ?? [];
+  const stories = useMemo(() => activeSprint?.stories ?? [], [activeSprint]);
 
   // ═══════════════════════════════════════
   // Mutations

@@ -49,7 +49,7 @@ describe("POST /api/thesis-rag", () => {
 
   it("should return 400 when both action and thesisId are missing", async () => {
     const res = await POST(createRequest({}) as any);
-    const data = await res.json();
+    await res.json();
 
     expect(res.status).toBe(400);
   });

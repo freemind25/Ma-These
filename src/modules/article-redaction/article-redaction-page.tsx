@@ -29,7 +29,7 @@ import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import {
   FileText, FileUp, Loader2, Plus, Trash2, Save, Download, Search,
   ChevronRight, ChevronLeft, History, AlertTriangle, Wand2, RefreshCw,
-  Languages, Copy,
+  Languages, Copy, ScrollText,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────
@@ -43,6 +43,10 @@ interface ImportedDocInfo {
   limits: string | { kind: string; detail: string }[];
   textLength?: number;
   preview?: string;
+  /** Résumé fenêtré (pattern RLM) — markdown, lacunes de couverture incluses */
+  summary?: string;
+  /** JSON : { tier, windowsPlanned, windowsSummarized, … coverageGaps } */
+  summaryMeta?: string;
 }
 
 /** limits : chaîne JSON (db) ou tableau parsé (POST) — robuste aux deux. */
@@ -53,6 +57,26 @@ function parseLimits(limits: string | { kind: string; detail: string }[] | null 
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
+  }
+}
+
+interface SummaryMetaUi {
+  tier?: string;
+  windowsPlanned?: number;
+  windowsSummarized?: number;
+  windowsFailed?: number;
+  windowsUnread?: number;
+  coverageGaps?: string[];
+}
+
+/** summaryMeta : JSON-dans-String — parse sûr pour l'affichage. */
+function parseSummaryMetaUi(raw: string | undefined): SummaryMetaUi | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as SummaryMetaUi;
+    return typeof parsed === "object" && parsed !== null ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
@@ -180,6 +204,11 @@ export function ArticleRedactionPage() {
   const [ocrJob, setOcrJob] = useState<OcrJobState | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
 
+  // Résumé fenêtré (pattern RLM) — même pattern async que l'OCR :
+  // job en file, progression par fenêtre, résultat persisté sur le doc.
+  const [summaryJob, setSummaryJob] = useState<OcrJobState | null>(null);
+  const [summaryNotice, setSummaryNotice] = useState<string | null>(null);
+
   // C-3 (AUD-FUNC-003) : suppressions destructives uniquement après confirmation
   const [articleToDelete, setArticleToDelete] = useState<ArticleRow | null>(null);
   const [importToRemove, setImportToRemove] = useState<ImportedDocInfo | null>(null);
@@ -221,13 +250,16 @@ export function ArticleRedactionPage() {
         if (!res.ok || !Array.isArray(json?.data)) return;
         setImports(
           json.data.map(
-            (d: { id: string; filename: string; fileType: string; pages: number | null; scanned: boolean; limits: string }) => ({
+            (d: { id: string; filename: string; fileType: string; pages: number | null; scanned: boolean; limits: string; textLength?: number; summary?: string; summaryMeta?: string }) => ({
               id: d.id,
               filename: d.filename,
               fileType: d.fileType,
               pages: d.pages,
               scanned: d.scanned,
               limits: d.limits,
+              textLength: d.textLength,
+              summary: d.summary,
+              summaryMeta: d.summaryMeta,
             })
           )
         );
@@ -323,6 +355,8 @@ export function ArticleRedactionPage() {
           limits: d.limits,
           textLength: (d.text ?? "").length,
           preview: d.preview,
+          summary: d.summary,
+          summaryMeta: d.summaryMeta,
         },
       ]);
     } catch {
@@ -399,6 +433,75 @@ export function ArticleRedactionPage() {
     }, 3000);
     return () => clearInterval(t);
   }, [ocrJob]);
+
+  // ── Résumé fenêtré (pattern RLM) — même pattern async que l'OCR ──
+  const launchSummary = async (doc: ImportedDocInfo) => {
+    setError(null);
+    setSummaryNotice(null);
+    setBusy(`summary-${doc.id}`);
+    try {
+      const res = await fetch("/api/article-imports/summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ importedDocId: doc.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error ?? "Lancement du résumé impossible");
+      setSummaryJob({
+        docId: doc.id,
+        jobId: json.data.jobId,
+        status: json.data.status,
+        progress: 0,
+        progressNote: json.data.note,
+        error: null,
+        result: null,
+      });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erreur de lancement du résumé");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Suivi de progression du résumé (polling 3 s)
+  useEffect(() => {
+    if (!summaryJob || (summaryJob.status !== "pending" && summaryJob.status !== "running")) return;
+    const t = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/article-imports/summary?importedDocId=${summaryJob.docId}`);
+        const json = await res.json();
+        const job = json?.data;
+        if (!job || job.id !== summaryJob.jobId) return;
+        if (job.status === "done") {
+          setSummaryJob(null);
+          setSummaryNotice(
+            job.result?.windowsSummarized
+              ? `Résumé fenêtré terminé — ${job.result.windowsSummarized}/${job.result.windowsPlanned} fenêtre(s) résumée(s)` +
+                (job.result.windowsUnread ? `, ${job.result.windowsUnread} JAMAIS lue(s) (plafond)` : "") +
+                `. Le résumé couvre l'ensemble du document et sera utilisé dans les prompts d'article à la place de la troncation.`
+              : "Résumé fenêtré terminé."
+          );
+          void refreshImport(summaryJob.docId);
+        } else if (job.status === "failed") {
+          setSummaryJob({
+            ...summaryJob,
+            status: "failed",
+            error: job.error ?? "Échec du résumé (motif non précisé).",
+          });
+        } else {
+          setSummaryJob({
+            ...summaryJob,
+            status: job.status,
+            progress: job.progress,
+            progressNote: job.progressNote,
+          });
+        }
+      } catch {
+        /* réseau — retenté au prochain tick */
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [summaryJob]);
 
   // ── Option B : analyse des sources (étape 1) ──
   const analyzeNow = async () => {
@@ -990,6 +1093,12 @@ export function ArticleRedactionPage() {
                     ocrJob !== null &&
                     ocrJob.docId !== d.id &&
                     (ocrJob.status === "pending" || ocrJob.status === "running");
+                  // ── Résumé fenêtré (pattern RLM) ──
+                  const sumMeta = parseSummaryMetaUi(d.summaryMeta);
+                  const hasSummary = Boolean(d.summary?.trim()) && sumMeta !== null;
+                  const longEnough = (d.textLength ?? 0) > 6000; // au-delà du budget de bloc source
+                  const sumJob = summaryJob && summaryJob.docId === d.id ? summaryJob : null;
+                  const sumActive = sumJob?.status === "pending" || sumJob?.status === "running";
                   return (
                   <div key={d.id} className="rounded-md border p-2.5 space-y-1.5 text-sm">
                     <div className="flex items-center justify-between gap-2">
@@ -1006,6 +1115,11 @@ export function ArticleRedactionPage() {
                             OCR — relecture requise
                           </Badge>
                         )}
+                        {hasSummary && sumMeta?.windowsPlanned ? (
+                          <Badge variant="outline" className="ml-1 text-violet-700 border-violet-400">
+                            résumé fenêtré {sumMeta.windowsSummarized ?? "?"}/{sumMeta.windowsPlanned} fenêtres
+                          </Badge>
+                        ) : null}
                       </span>
                       <Button variant="ghost" size="icon" onClick={() => setImportToRemove(d)} aria-label={`Retirer ${d.filename}`}>
                         <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
@@ -1021,6 +1135,60 @@ export function ArticleRedactionPage() {
                         {l.detail}
                       </p>
                     ))}
+                    {longEnough && (
+                      <div className="rounded-md border border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/40 p-2 space-y-1.5">
+                        <p className="text-xs font-medium flex items-center gap-1.5">
+                          <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
+                          Document long — résumé fenêtré disponible (lecture par fenêtres de ~6 000 caractères avec chevauchement, puis consolidation avec lacunes de couverture)
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Sans résumé, les prompts d&apos;article ne voient que les premiers ~6 000 caractères (troncation de budget). Le résumé couvre l&apos;ensemble du document.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void launchSummary(d)}
+                          disabled={busy === `summary-${d.id}` || sumActive}
+                        >
+                          {busy === `summary-${d.id}` || sumActive ? (
+                            <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden="true" />
+                          ) : null}
+                          {hasSummary ? "Regénérer le résumé" : "Résumer le document (fenêtré)"}
+                        </Button>
+                      </div>
+                    )}
+                    {sumJob && sumActive && (
+                      <div className="space-y-1" aria-live="polite">
+                        <Progress value={typeof sumJob.progress === "number" ? sumJob.progress : 5} />
+                        <p className="text-xs text-muted-foreground">
+                          {sumJob.progressNote ?? "Résumé fenêtré en cours…"}
+                        </p>
+                      </div>
+                    )}
+                    {sumJob && sumJob.status === "failed" && (
+                      <p className="text-xs text-destructive" role="alert">
+                        Échec du résumé : {sumJob.error ?? "motif non précisé"}
+                      </p>
+                    )}
+                    {summaryNotice && !summaryJob && hasSummary && (
+                      <p className="text-xs text-emerald-700" aria-live="polite">{summaryNotice}</p>
+                    )}
+                    {hasSummary && d.summary && (
+                      <details className="text-xs">
+                        <summary className="cursor-pointer text-muted-foreground">Voir le résumé fenêtré (lacunes de couverture incluses)</summary>
+                        <pre className="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap rounded bg-muted p-2">{d.summary}</pre>
+                        {sumMeta?.coverageGaps && sumMeta.coverageGaps.length > 0 && (
+                          <ul className="mt-1.5 space-y-1 text-amber-700">
+                            {sumMeta.coverageGaps.map((g, i) => (
+                              <li key={i} className="flex gap-1">
+                                <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" aria-hidden="true" />
+                                {g}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </details>
+                    )}
                     {d.fileType === "pdf" && d.scanned && !hasOcrLimits && (
                       <div className="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40 p-2 space-y-1.5">
                         <p className="text-xs font-medium">Pages scannées — OCR disponible (exécution asynchrone, un seul OCR à la fois)</p>

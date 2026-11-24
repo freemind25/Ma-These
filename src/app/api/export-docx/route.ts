@@ -12,8 +12,8 @@ import {
   PageNumber,
   SectionType,
   FileChild,
-  ParagraphChild,
   FootnoteReferenceRun,
+  type ISectionOptions,
 } from 'docx';
 import { db } from '@/lib/db';
 import { formatReferenceApa } from '@/lib/apa-format';
@@ -1096,7 +1096,10 @@ export async function POST(request: NextRequest) {
           },
         },
       },
-      sections: sections as any,
+      // SectionConfig est structurellement compatible ISectionOptions
+      // (headers/footers/properties/children typés docx) — la bibliothèque
+      // n'expose pas ce croisement sous une signature commune.
+      sections: sections as unknown as ISectionOptions[],
     });
 
     // Generate DOCX buffer

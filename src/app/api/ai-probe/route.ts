@@ -88,11 +88,11 @@ async function probe(providerId: string, apiKey: string) {
 
     if (!res.ok) {
       let err = await res.text().catch(() => "?");
-      try { const j = JSON.parse(err); err = (j as any).error?.message || (j as any).message || err; } catch {}
+      try { const j = JSON.parse(err) as { error?: { message?: string }; message?: string }; err = j.error?.message || j.message || err; } catch {}
       return { status: "error" as const, ms, msg: `(${res.status}) ${String(err).slice(0, 120)}` };
     }
 
-    const data = (await res.json()) as any;
+    const data = (await res.json()) as { choices?: { message?: { content?: string } }[]; model?: string };
     const content = data.choices?.[0]?.message?.content || "";
     return { status: "ok" as const, ms, model: data.model || model, response: content.slice(0, 60) };
   } catch (e: unknown) {

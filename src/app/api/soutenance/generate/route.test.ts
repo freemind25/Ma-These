@@ -52,6 +52,7 @@ const mockRecord = (overrides = {}) => ({
   speech: '',
   speechDurationMin: 15,
   questions: '[]',
+  eli5: '[]',
   createdAt: new Date('2026-01-01T10:00:00Z'),
   updatedAt: new Date('2026-01-01T10:00:00Z'),
   ...overrides,

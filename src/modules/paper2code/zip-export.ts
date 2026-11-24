@@ -34,8 +34,65 @@ export interface Paper2CodePlanForZip {
   required_packages: string[];
 }
 
+/** Audit déterministe du code (compatible CodeAuditResult — src/lib/paper2code/audit.ts). */
+export interface Paper2CodeAuditForZip {
+  verdict: string;
+  summary: string;
+  findings: Array<{ severity: string; check: string; file?: string; detail: string }>;
+  /** Type structurel : accepte CodeAuditStats tel quel (mêmes champs). */
+  stats: {
+    filesPlanned: number;
+    filesGenerated: number;
+    filesEmptyOrError: number;
+    placeholderFiles: number;
+    numericConfigValues: number;
+    constantsImplemented: number;
+    internalImportsChecked: number;
+    internalImportsBroken: number;
+    analysesFailed: number;
+  };
+  checks: string[];
+}
+
 /** Nom du fichier ZIP téléchargé. */
 export const PAPER2CODE_ZIP_NAME = "paper2code.zip";
+
+/**
+ * Rendu markdown de l'audit déterministe (docs/audit.md) — les constats
+ * FATAL d'abord : le lecteur corrige par ordre de gravité décroissante.
+ */
+function buildAuditMd(audit: Paper2CodeAuditForZip): string {
+  const lines: string[] = [
+    "# Audit du code généré (déterministe)",
+    "",
+    `Verdict : **${audit.verdict}**`,
+    "",
+    audit.summary,
+    "",
+    "## Constats (par gravité décroissante)",
+    "",
+  ];
+  const order: Record<string, number> = { FATAL: 0, MAJEUR: 1, MINEUR: 2 };
+  const sorted = [...audit.findings].sort(
+    (a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3)
+  );
+  if (sorted.length === 0) {
+    lines.push("Aucun constat — chaîne papier → config → code traçable.");
+  } else {
+    for (const f of sorted) {
+      lines.push(`- **[${f.severity}]** (${f.check}${f.file ? ` — ${f.file}` : ""}) ${f.detail}`);
+    }
+  }
+  lines.push("", "## Métriques", "");
+  for (const [k, v] of Object.entries(audit.stats)) {
+    lines.push(`- ${k} : ${v}`);
+  }
+  lines.push("", "## Ce qui a été contrôlé (méthode)", "");
+  for (const c of audit.checks) {
+    lines.push(`- ${c}`);
+  }
+  return lines.join("\n");
+}
 
 /* ------------------------------------------------------------------ */
 /* Helpers texte                                                       */
@@ -735,6 +792,7 @@ export async function buildPaper2CodeZip(
   plan: Paper2CodePlanForZip,
   codes: Record<string, string>,
   analyses: Record<string, string>,
+  audit?: Paper2CodeAuditForZip,
 ): Promise<Blob> {
   const codeEntries = Object.entries(codes).filter(([name]) => name.endsWith(".py"));
   if (codeEntries.length === 0) {
@@ -767,13 +825,16 @@ export async function buildPaper2CodeZip(
   // 5) README pré-rempli (installation, utilisation, structure, dépannage).
   zip.file("README.md", buildReadme(plan, codes));
 
-  // 6) docs/ — diagrammes Mermaid + analyses par fichier.
+  // 6) docs/ — diagrammes Mermaid + analyses par fichier + audit.
   const docs: Array<[string, string]> = [];
   if (plan.class_diagram.trim()) docs.push(["architecture.mmd", plan.class_diagram]);
   if (plan.sequence_diagram.trim()) docs.push(["sequence.mmd", plan.sequence_diagram]);
   for (const [pyFile, content] of Object.entries(analyses)) {
     if (!content.trim()) continue;
     docs.push([`analyses/${mdNameFor(sanitizeZipPath(pyFile))}`, content]);
+  }
+  if (audit) {
+    docs.push(["audit.md", buildAuditMd(audit)]);
   }
   for (const [path, content] of docs) {
     zip.file(`docs/${path}`, ensureTrailingNewline(content));

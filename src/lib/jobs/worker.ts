@@ -22,6 +22,7 @@ import {
 } from "@/lib/veille/check-core";
 import { runCheckForSavedSearch } from "@/lib/veille/run-check";
 import { detectScannedPages, type ExtractionLimit } from "@/lib/articles/extraction";
+import { summarizeDocumentWindowed, parseSummaryMeta, type WindowedSummaryMeta } from "@/lib/articles/windowed-summary";
 import {
   buildOcrBlock,
   isOcrLang,
@@ -215,6 +216,82 @@ const HANDLERS: Record<string, JobHandler> = {
       remainingPages: plan.remaining.length,
       avgConfidence: avgConfidence !== null ? Math.round(avgConfidence) : null,
       textLength: newText.length,
+    };
+  },
+
+  // Résumé fenêtré d'un document importé (pattern RLM — Feynman).
+  // Longue opération (N fenêtres × passe LLM + consolidation) : file de
+  // tâches obligatoire, progression par fenêtre, méta honnêtes
+  // (fenêtres échouées/non lues → « Lacunes de couverture ») persistées.
+  "article-import-summary": async (payload, job) => {
+    const importedDocId = String(payload.importedDocId ?? "");
+    if (!importedDocId) throw new Error("importedDocId manquant");
+
+    const doc = await db.importedDoc.findUnique({ where: { id: importedDocId } });
+    if (!doc) throw new Error("Document importé introuvable — il a peut-être été supprimé.");
+    if (doc.text.trim().length < 400) {
+      throw new Error(
+        "Le document ne contient pas assez de texte à résumer (extraction vide ou trop courte)."
+      );
+    }
+
+    // Lacunes héritées de l'extraction (OCR partiel, pages manquantes) —
+    // reportées honnêtement dans les « Lacunes de couverture » du résumé.
+    const extraGaps: string[] = [];
+    for (const limit of parseLimitsSafe(doc.limits)) {
+      if (limit.kind === "scanned" || limit.kind === "ocr") {
+        extraGaps.push(`Extraction : ${limit.detail}`);
+      }
+    }
+
+    const result = await summarizeDocumentWindowed(doc.text, {
+      label: doc.filename,
+      providerConfig: undefined,
+      extraCoverageGaps: extraGaps.slice(0, 5),
+      onProgress: async (done, total, note) => {
+        await db.job.update({
+          where: { id: job.id },
+          data: {
+            progress: Math.round((done / total) * 100),
+            progressNote: note,
+          },
+        });
+      },
+    });
+
+    // Le résumé précédent (s'il existait) est écrasé — meta garde la trace.
+    const previous = parseSummaryMeta(doc.summaryMeta);
+    await db.importedDoc.update({
+      where: { id: importedDocId },
+      data: {
+        summary: result.summary,
+        summaryMeta: JSON.stringify({
+          ...result.meta,
+          regeneratedAt: new Date().toISOString(),
+          previousRun: previous
+            ? { tier: previous.tier, windowsSummarized: previous.windowsSummarized }
+            : null,
+        } satisfies WindowedSummaryMeta & { regeneratedAt: string; previousRun: unknown }),
+      },
+    });
+
+    // Clôture de la progression
+    await db.job.update({
+      where: { id: job.id },
+      data: {
+        progress: 100,
+        progressNote: `Terminé — ${result.meta.windowsSummarized}/${result.meta.windowsPlanned} fenêtre(s) résumée(s), tier ${result.meta.tier}${result.meta.windowsUnread > 0 ? `, ${result.meta.windowsUnread} fenêtre(s) non lue(s)` : ""}`,
+      },
+    });
+
+    return {
+      tier: result.meta.tier,
+      windowsPlanned: result.meta.windowsPlanned,
+      windowsSummarized: result.meta.windowsSummarized,
+      windowsFailed: result.meta.windowsFailed,
+      windowsUnread: result.meta.windowsUnread,
+      summaryChars: result.summary.length,
+      durationMs: result.meta.durationMs,
     };
   },
 };

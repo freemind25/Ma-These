@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateCompletion, type AiMessage } from "@/lib/ai/zai-client";
 import { DIRECTEUR_PROMPT } from "@/lib/ai/specializations/directeur";
-import { getLevelCalibration, type DoctoralLevel } from "@/lib/ai/prompt-builder";
+import { getLevelCalibration } from "@/lib/ai/prompt-builder";
 import { detectRelevantFiches, getFichesContentForPrompt } from "@/data/corpus-publication";
 import { z } from "zod/v4";
 import { resolveAiConfig } from "@/lib/ai/resolve-ai-config";

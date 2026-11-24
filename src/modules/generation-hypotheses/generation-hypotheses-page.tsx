@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import {
   Lightbulb, Loader2, Sparkles, FileText, ClipboardList,
   Download, ArrowRight, RotateCcw, Copy, Check, Beaker,

@@ -32,6 +32,7 @@ export interface IndexResult {
   references: number;
   notebooks: number;
   cadrages: number;
+  importedDocs: number;
   totalTokens: number;
   embeddedChunks: number;
   embeddingModel: string | null;
@@ -66,6 +67,13 @@ const DEFAULT_MAX_TOKENS = 500;
 const OVERLAP_TOKENS = 100;
 /** Approximate chars per token (French text tends to be slightly lower than English) */
 const CHARS_PER_TOKEN = 4;
+/**
+ * Plafond de texte intégral indexé par document importé. Au-delà, seul le
+ * résumé fenêtré est indexé (chunk d'accroche) — un livre de 1,5 M de
+ * caractères produirait ~800 chunks et alourdirait la récupération.
+ * Le résumé RLM reste toujours indexé (couvre le document entier).
+ */
+const IMPORTED_DOC_MAX_TEXT_CHARS = 400_000;
 
 /**
  * Weights for hybrid scoring.
@@ -167,6 +175,7 @@ export async function indexThesisContent(
     references: 0,
     notebooks: 0,
     cadrages: 0,
+    importedDocs: 0,
     totalTokens: 0,
     embeddedChunks: 0,
     embeddingModel: null,
@@ -262,11 +271,40 @@ export async function indexThesisContent(
     }
   }
 
+  // ── Documents importés (PDF/DOCX/TXT — dont documents OCRisés) ──
+  // Deux sources par document : le résumé fenêtré (couvre le document
+  // entier, chunk d'accroche thématique) puis le texte intégral borné.
+  const importedDocs = await db.importedDoc.findMany({
+    select: { id: true, filename: true, text: true, summary: true, summaryMeta: true, fileType: true },
+  });
+
+  for (const d of importedDocs) {
+    if (d.summary.trim()) {
+      sources.push({
+        sourceType: "imported",
+        sourceId: d.id,
+        sourceTitle: d.filename,
+        content: `Résumé du document « ${d.filename} » :\n\n${d.summary}`,
+        metadata: { fileType: d.fileType, summary: true },
+      });
+    }
+    if (d.text.trim().length > 40 && d.text.length <= IMPORTED_DOC_MAX_TEXT_CHARS) {
+      sources.push({
+        sourceType: "imported",
+        sourceId: d.id,
+        sourceTitle: d.filename,
+        content: d.text,
+        metadata: { fileType: d.fileType, summary: false },
+      });
+    }
+  }
+
   // 2. Clear existing chunks
   const chapterIds = chapters.map((c) => c.id);
   const referenceIds = references.map((r) => r.id);
   const notebookIds = notebookEntries.map((e) => e.id);
   const cadrageIds = cadrages.flatMap((c) => c.fields.map((f) => f.id));
+  const importedDocIds = importedDocs.map((d) => d.id);
 
   await db.documentChunk.deleteMany({
     where: {
@@ -275,6 +313,7 @@ export async function indexThesisContent(
         { sourceType: "reference", sourceId: { in: referenceIds } },
         { sourceType: "notebook", sourceId: { in: notebookIds } },
         { sourceType: "cadrage", sourceId: { in: cadrageIds } },
+        { sourceType: "imported", sourceId: { in: importedDocIds } },
       ],
     },
   });
@@ -305,6 +344,7 @@ export async function indexThesisContent(
         case "reference": stats.references++; break;
         case "notebook": stats.notebooks++; break;
         case "cadrage": stats.cadrages++; break;
+        case "imported": stats.importedDocs++; break;
       }
 
       allChunkData.push({
@@ -320,17 +360,16 @@ export async function indexThesisContent(
       });
     }
   }
-
   // 4. Generate embeddings (if provider supports it)
   let embeddings: (EmbeddingResult | null)[] = [];
-  if (canEmbed && providerConfig && allChunkData.length > 0) {
+  if (canEmbed && providerConfig && embInfo && allChunkData.length > 0) {
     const texts = allChunkData.map((c) => c.content);
-    console.log(`[RAG] Generating embeddings for ${texts.length} chunks via ${embInfo!.provider}/${embInfo!.model}...`);
+    console.log(`[RAG] Generating embeddings for ${texts.length} chunks via ${embInfo.provider}/${embInfo.model}...`);
     embeddings = await generateEmbeddings(texts, providerConfig);
     const embeddedCount = embeddings.filter((e) => e !== null).length;
     stats.embeddedChunks = embeddedCount;
     if (embeddedCount > 0) {
-      stats.embeddingModel = embInfo!.model;
+      stats.embeddingModel = embInfo.model;
       console.log(`[RAG] ${embeddedCount}/${texts.length} chunks embedded successfully`);
     } else {
       console.log(`[RAG] Embedding generation failed — falling back to keyword search`);
@@ -638,6 +677,9 @@ export async function generateRagResponse(
         break;
       case "cadrage":
         sourceLabel = `[Cadrage: ${r.chunk.sourceTitle}]`;
+        break;
+      case "imported":
+        sourceLabel = `[Document: ${r.chunk.sourceTitle}]`;
         break;
     }
 

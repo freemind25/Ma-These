@@ -63,12 +63,20 @@ import {
 import {
   type TheseLite,
   type TheseSortOption,
+  type BoutonsResponse,
   SORT_OPTIONS,
   formatPersonName,
   getTheseUrl,
 } from "@/lib/theses-fr/types";
 
 // ── Constants ────────────────────────────────────────────
+
+/** Payload de détail par thèse (réponse /detail de l'API theses.fr) :
+ *  champs effectivement consommés par le rendu de ce module. */
+interface TheseDetailPayload {
+  these?: TheseLite;
+  boutons?: BoutonsResponse;
+}
 
 const PAGE_SIZES = [10, 20, 50] as const;
 
@@ -135,7 +143,7 @@ export function ExplorateurThesesPage() {
   const [searched, setSearched] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detailLoading, setDetailLoading] = useState<string | null>(null);
-  const [detailData, setDetailData] = useState<Record<string, any>>({});
+  const [detailData, setDetailData] = useState<Record<string, TheseDetailPayload>>({});
 
   // ── Stats state (Tab 2) ──
   const [totalTheses, setTotalTheses] = useState<number | null>(null);
@@ -799,14 +807,14 @@ export function ExplorateurThesesPage() {
                                   <div className="mt-4">
                                     <Separator className="mb-4" />
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                                                                  {detail.these?.ecolesDoctorale?.length > 0 && (
+                  {detail.these && (detail.these.ecolesDoctorale?.length ?? 0) > 0 && (
                                         <div>
                                           <p className="font-medium mb-1 flex items-center gap-1.5">
                                             <GraduationCap className="w-3.5 h-3.5" />
                                             École(s) doctorale(s)
                                           </p>
-                                          {detail.these.ecolesDoctorale.map(
-                                            (ed: any, i: number) => (
+                                          {detail.these?.ecolesDoctorale?.map(
+                                            (ed, i: number) => (
                                               <p
                                                 key={i}
                                                 className="text-muted-foreground"
@@ -818,15 +826,14 @@ export function ExplorateurThesesPage() {
                                         </div>
                                       )}
 
-                                                                  {detail.these?.partenairesDeRecherche?.length >
-                                        0 && (
+                                                                  {detail.these && (detail.these.partenairesDeRecherche?.length ?? 0) > 0 && (
                                           <div>
                                             <p className="font-medium mb-1 flex items-center gap-1.5">
                                               <Building2 className="w-3.5 h-3.5" />
                                               Partenaire(s) de recherche
                                             </p>
-                                            {detail.these.partenairesDeRecherche.map(
-                                              (p: any, i: number) => (
+                                            {detail.these?.partenairesDeRecherche?.map(
+                                              (p, i: number) => (
                                                 <p
                                                   key={i}
                                                   className="text-muted-foreground"
@@ -843,14 +850,14 @@ export function ExplorateurThesesPage() {
                                           </div>
                                         )}
 
-                                                                  {detail.these?.rapporteurs?.length > 0 && (
+                  {detail.these && (detail.these.rapporteurs?.length ?? 0) > 0 && (
                                         <div>
                                           <p className="font-medium mb-1 flex items-center gap-1.5">
                                             <Users className="w-3.5 h-3.5" />
                                             Rapporteur(s)
                                           </p>
-                                          {detail.these.rapporteurs.map(
-                                            (r: any, i: number) => (
+                                          {detail.these?.rapporteurs?.map(
+                                            (r, i: number) => (
                                               <p
                                                 key={i}
                                                 className="text-muted-foreground"
@@ -862,14 +869,14 @@ export function ExplorateurThesesPage() {
                                         </div>
                                       )}
 
-                                                                  {detail.these?.examinateurs?.length > 0 && (
+                  {detail.these && (detail.these.examinateurs?.length ?? 0) > 0 && (
                                         <div>
                                           <p className="font-medium mb-1 flex items-center gap-1.5">
                                             <Users className="w-3.5 h-3.5" />
                                             Examinateur(s)
                                           </p>
-                                          {detail.these.examinateurs.map(
-                                            (ex: any, i: number) => (
+                                          {detail.these?.examinateurs?.map(
+                                            (ex, i: number) => (
                                               <p
                                                 key={i}
                                                 className="text-muted-foreground"
@@ -930,18 +937,18 @@ export function ExplorateurThesesPage() {
                                         </div>
                                       )}
 
-                                                                  {detail.boutons?.categories?.length > 0 && (
+                  {detail.boutons && (detail.boutons.categories?.length ?? 0) > 0 && (
                                         <div className="md:col-span-2">
                                           <p className="font-medium mb-1.5 flex items-center gap-1.5">
                                             <FileText className="w-3.5 h-3.5" />
                                             Accès au document
                                           </p>
                                           <div className="flex flex-wrap gap-2">
-                                            {detail.boutons.categories.map(
-                                              (cat: any, ci: number) => (
+                                            {detail.boutons?.categories?.map(
+                                              (cat, ci: number) => (
                                                 <div key={ci}>
                                                   {cat.boutons?.map(
-                                                    (b: any, bi: number) => (
+                                                    (b, bi: number) => (
                                                       <a
                                                         key={bi}
                                                         href={b.url}
@@ -955,13 +962,13 @@ export function ExplorateurThesesPage() {
                                                     ),
                                                   )}
                                                   {cat.sousCategories?.map(
-                                                    (sc: any, sci: number) => (
+                                                    (sc, sci: number) => (
                                                       <div key={sci}>
                                                         <p className="text-xs font-medium text-muted-foreground mt-1">
                                                           {sc.libelle}
                                                         </p>
                                                         {sc.boutons?.map(
-                                                          (b: any, bi: number) => (
+                                                          (b, bi: number) => (
                                                             <a
                                                               key={bi}
                                                               href={b.url}

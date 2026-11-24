@@ -123,7 +123,7 @@ describe('PUT /api/research-tabs/[id]', () => {
       makeRequest('PUT', { links: linksArray }),
       { params: makeParams() },
     );
-    const json = await res.json();
+    await res.json();
 
     expect(res.status).toBe(200);
     expect(mockUpdate).toHaveBeenCalledWith(

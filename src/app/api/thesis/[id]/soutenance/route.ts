@@ -5,6 +5,7 @@ import {
   updateSoutenanceSchema,
   normalizeSoutenanceSlides,
   normalizeSoutenanceQuestions,
+  normalizeSoutenanceEli5,
   serializeSoutenanceRecord,
 } from "@/lib/api-schemas";
 
@@ -65,6 +66,10 @@ export async function PUT(
       validated.questions !== undefined
         ? JSON.stringify(normalizeSoutenanceQuestions(validated.questions))
         : undefined;
+    const eli5Json =
+      validated.eli5 !== undefined
+        ? JSON.stringify(normalizeSoutenanceEli5(validated.eli5))
+        : undefined;
 
     const record = await db.soutenancePrep.upsert({
       where: { thesisId: id },
@@ -75,6 +80,7 @@ export async function PUT(
           speechDurationMin: validated.speechDurationMin,
         }),
         ...(questionsJson !== undefined && { questions: questionsJson }),
+        ...(eli5Json !== undefined && { eli5: eli5Json }),
       },
       create: {
         thesisId: id,
@@ -82,6 +88,7 @@ export async function PUT(
         speech: validated.speech ?? "",
         speechDurationMin: validated.speechDurationMin ?? 15,
         questions: questionsJson ?? "[]",
+        eli5: eli5Json ?? "[]",
       },
     });
 

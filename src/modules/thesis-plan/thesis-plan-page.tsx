@@ -368,7 +368,7 @@ function PartBlock({
   onRename,
   onDelete,
   onAddChapter,
-  onAttachChapter,
+  onAttachChapter: _onAttachChapter,
   onDetachChapter,
   onMoveUp,
   onMoveDown,

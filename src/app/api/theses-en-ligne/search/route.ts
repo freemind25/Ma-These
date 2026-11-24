@@ -39,16 +39,6 @@ export interface ThesisResult {
   source: "hal";
 }
 
-interface SearchParams {
-  q: string;
-  domain?: string;
-  yearMin?: string;
-  yearMax?: string;
-  sort?: string;
-  page?: string;
-  rows?: string;
-}
-
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = request.nextUrl;

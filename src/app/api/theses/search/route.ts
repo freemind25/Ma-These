@@ -2,9 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   THESES_FR_SEARCH,
-  buildFilterString,
-  type TheseSortOption,
-  type TheseSearchParams,
   type TheseSearchResponse,
 } from "@/lib/theses-fr/types";
 

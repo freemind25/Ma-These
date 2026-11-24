@@ -30,6 +30,9 @@ const mockRecord = (overrides = {}) => ({
   questions: JSON.stringify([
     { family: 'Méthodologie', items: [{ question: 'Q1 ?', angle: 'Angle 1' }] },
   ]),
+  eli5: JSON.stringify([
+    { concept: 'Concept test', simple: 'Explication simple.', analogy: 'Une image.', why: 'Central.', juryAnswer: 'Réponse orale.' },
+  ]),
   createdAt: new Date('2026-01-01T10:00:00Z'),
   updatedAt: new Date('2026-01-02T10:00:00Z'),
   ...overrides,

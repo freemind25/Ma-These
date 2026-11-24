@@ -78,8 +78,10 @@ export interface CitationAudit {
  * Retourne { body, section, start } — body = texte avant la section
  * (c'est là qu'on compte les citations inline), section = texte après
  * le titre (entrées [n]).
+ * Exporté pour le harnais d'éval déterministe (P2-7) — même découpage
+ * que l'audit de production.
  */
-function splitReportAtSources(
+export function splitReportAtSources(
   report: string
 ): { body: string; section: string; found: boolean } {
   const rx = /^#{2,3}\s*(sources|références|references)\s*:?\s*$/gim;
@@ -275,21 +277,24 @@ async function fetchUrlRaw(url: string): Promise<RawResolution> {
   }
 }
 
-/** Exécute les vérifications par lots de 3 (évite de marteler les registres). */
-async function resolveAll(entries: SourceEntry[]): Promise<ReferenceResolution[]> {
+/** Exécute les vérifications par lots de 3 (évite de marteler les registres).
+ *  Exporté pour le harnais d'éval déterministe (P2-7), qui réutilise la
+ *  MÊME résolution en ligne (CrossRef / arXiv / GET URL) afin que le score
+ *  d'éval mesure exactement ce que l'audit en production mesure. */
+export async function resolveAll(entries: SourceEntry[]): Promise<ReferenceResolution[]> {
   const results: ReferenceResolution[] = [];
   const cache = new Map<string, Promise<RawResolution>>();
 
   /** Une cible identique = une seule requête réseau par run d'audit. */
   function shared(kind: string, target: string, fetcher: () => Promise<RawResolution>): Promise<RawResolution> {
     const key = `${kind}:${target.toLowerCase()}`;
-    if (!cache.has(key)) {
-      cache.set(
-        key,
-        fetcher().catch((err): RawResolution => ({ ok: false, error: err instanceof Error ? err.message : "erreur réseau" }))
-      );
-    }
-    return cache.get(key)!;
+    const existing = cache.get(key);
+    if (existing) return existing;
+    const promise = fetcher().catch(
+      (err): RawResolution => ({ ok: false, error: err instanceof Error ? err.message : "erreur réseau" })
+    );
+    cache.set(key, promise);
+    return promise;
   }
 
   const batch = 3;

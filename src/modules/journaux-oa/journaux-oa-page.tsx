@@ -234,7 +234,7 @@ export function JournauxOaPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const journals = data?.data ?? [];
+  const journals = useMemo(() => data?.data ?? [], [data]);
   const warnings = data?.meta?.warnings;
 
   // Filter by subject on client side (DOAJ doesn't support server-side subject filter)

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { generateCompletionStream, type AiMessage } from "@/lib/ai/zai-client";
 import { WRITING_MODES } from "@/data/ai-writing-modes";
 import { SPECIALIZATION_PROMPTS } from "@/lib/ai/specializations";
-import { getLevelCalibration, type DoctoralLevel } from "@/lib/ai/prompt-builder";
+import { getLevelCalibration } from "@/lib/ai/prompt-builder";
 import { getActiveBookSkills } from "@/lib/ai/book-skills-server";
 import { buildBookSkillsSection } from "@/lib/ai/book-skills";
 import { getActiveLegalRefs } from "@/lib/ai/legal-refs-server";

@@ -39,7 +39,6 @@ import {
   Languages,
   Lightbulb,
   Zap,
-  ChevronsUpDown,
   ChevronDown,
   type LucideIcon,
 } from "lucide-react";
@@ -122,7 +121,7 @@ export function AppSidebar() {
     for (const item of filtered) {
       if (!item.category || item.category === "_pinned") continue;
       if (!map.has(item.category)) map.set(item.category, []);
-      map.get(item.category)!.push(item);
+      map.get(item.category)?.push(item);
     }
     return map;
   }, [filtered]);

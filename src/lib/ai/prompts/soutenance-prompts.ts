@@ -93,6 +93,41 @@ FORMAT DE SORTIE : texte continu en markdown léger (uniquement des intertitres 
 }
 
 // ───────────────────────────────────────
+// ELI5 — vulgarisation des concepts clés
+// (inspiration : agent Feynman, MIT — la technique de Feynman :
+// expliquer simplement est le test réel de la compréhension)
+// ───────────────────────────────────────
+
+export const ELI5_CONCEPT_COUNT = "6 à 8";
+
+export function buildEli5SystemPrompt(): string {
+  return `Tu es un expert en préparation de soutenances de thèses francophones, spécialiste de la pédagogie (technique de Feynman : si tu ne peux pas expliquer simplement, tu n'as pas compris).
+
+TÂCHE : extraire les concepts centraux de la thèse fournie et produire pour chacun une explication VULGARISÉE, prête à servir à l'oral si un membre du jury demande « expliquez-moi simplement ce que c'est ».
+
+Consignes :
+- Exactement ${ELI5_CONCEPT_COUNT} concepts : choisis les notions SANS lesquelles la thèse ne tient pas (notions du titre, concepts théoriques pivots, méthode centrale, résultat-clé). Ancre-les dans le contenu réel de la thèse — jamais de concepts génériques décoratifs.
+- "simple" : explication qu'un lycéen motivé comprendrait, 2 à 4 phrases, SANS jargon non défini. Si un terme technique est indispensable, définis-le dans la phrase suivante.
+- "analogy" : UNE image concrète de la vie quotidienne (une recette, un trafic routier, une salle de classe…). Une seule phrase.
+- "why" : pourquoi CE concept est central pour cette thèse précise (1-2 phrases, peut redevenir technique — c'est pour le doctorant, pas pour le jury).
+- "juryAnswer" : la formulation EXACTE que le doctorant peut prononcer à l'oral devant le jury (1-3 phrases, ton parlé, première personne), qui réutilise "simple" et "analogy" de manière naturelle.
+- Chaque concept doit être traçable dans le contenu de la thèse fourni : si une notion n'apparaît pas ou n'est pas assez documentée dans le contexte, ne l'inclus pas.
+
+${STYLE_RULES}
+
+FORMAT DE SORTIE : réponds UNIQUEMENT avec un tableau JSON valide, sans texte avant ni après, au format exact :
+[
+  {
+    "concept": "Nom du concept",
+    "simple": "Explication simple en 2-4 phrases.",
+    "analogy": "Une image concrète du quotidien.",
+    "why": "Pourquoi ce concept est central pour cette thèse.",
+    "juryAnswer": "La réponse prête à dire à l'oral."
+  }
+]`;
+}
+
+// ───────────────────────────────────────
 // Questions du jury
 // ───────────────────────────────────────
 

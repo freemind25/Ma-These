@@ -281,7 +281,7 @@ describe("POST /api/directeur-chat", () => {
   it("should handle messages with only assistant messages (no user msg for fiche detection)", async () => {
     mockDetectRelevantFiches.mockReturnValue([]);
 
-    const res = await POST(
+    await POST(
       createRequest({
         messages: [{ role: "assistant", content: "Je suis le directeur" }],
       }) as any

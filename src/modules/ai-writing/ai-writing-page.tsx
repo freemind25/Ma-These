@@ -39,6 +39,8 @@ import { useThesis } from "@/modules/editor/hooks/use-thesis";
 import type { KnowledgeStamp } from "@/lib/ai/knowledge-stamp";
 import { KnowledgeStampBlock } from "@/components/knowledge-stamp-block";
 import { ResearchVerificationBlock, type VerificationBlockData } from "@/components/research-verification-block";
+import { EvalScorecardBlock, type EvalBlockData } from "@/components/eval-scorecard-block";
+import { Gauge } from "lucide-react";
 
 // ═══ Icon Map ═══
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -121,6 +123,41 @@ function AiWritingPanel() {
   const [streamError, setStreamError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+  // Éval déterministe du rapport (P2-7 — aucun juge LLM)
+  const [evaluating, setEvaluating] = useState(false);
+  const [evalError, setEvalError] = useState<string | null>(null);
+  const [evalData, setEvalData] = useState<EvalBlockData | null>(null);
+
+  const handleEvaluate = async () => {
+    if (!result.trim() || evaluating) return;
+    setEvaluating(true);
+    setEvalError(null);
+    setEvalData(null);
+    try {
+      const res = await fetch("/api/eval-harness", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          withAiConfig({
+            report: result,
+            topic: prompt.slice(0, 300),
+            sourceMode: selectedMode === "deep-research" ? sourceMode : "manual",
+            provenanceId: researchMeta?.provenanceId ?? undefined,
+          })
+        ),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || "Erreur d'évaluation");
+      }
+      const json = await res.json();
+      setEvalData(json.data as EvalBlockData);
+    } catch (error) {
+      setEvalError(error instanceof Error ? error.message : "Erreur d'évaluation");
+    } finally {
+      setEvaluating(false);
+    }
+  };
 
   // Auto-scroll result area during streaming
   useEffect(() => {
@@ -445,6 +482,39 @@ function AiWritingPanel() {
               {!isStreaming && result && stamp && (
                 <div className="mt-3">
                   <KnowledgeStampBlock stamp={stamp} />
+                </div>
+              )}
+
+              {!isStreaming && result && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1.5 text-xs"
+                    onClick={handleEvaluate}
+                    disabled={evaluating}
+                    aria-label="Évaluer le rapport de façon déterministe"
+                  >
+                    {evaluating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Gauge className="h-3.5 w-3.5" />
+                    )}
+                    {evaluating ? "Évaluation en cours…" : "Évaluer le rapport (déterministe)"}
+                  </Button>
+                  <span className="text-[10px] text-muted-foreground">
+                    Re-résolution des sources via CrossRef / arXiv / HTTP — aucune IA juge
+                  </span>
+                </div>
+              )}
+
+              {evalError && (
+                <p className="mt-2 text-xs text-destructive">{evalError}</p>
+              )}
+
+              {!isStreaming && evalData && (
+                <div className="mt-3">
+                  <EvalScorecardBlock evalData={evalData} />
                 </div>
               )}
 

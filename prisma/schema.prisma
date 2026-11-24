@@ -175,6 +175,7 @@ model SoutenancePrep {
   speech            String   @default("")          // Discours de soutenance (texte)
   speechDurationMin Int      @default(15)          // Durée cible : 10 | 15 | 20
   questions         String   @default("[]")        // JSON : [{ family, items: [{ question, angle }] }]
+  eli5              String   @default("[]")        // JSON : [{ concept, simple, analogy, why, juryAnswer }] — vulgarisation (technique de Feynman)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -395,18 +396,24 @@ model ArticleVersion {
 }
 
 model ImportedDoc {
-  id        String   @id @default(cuid())
-  thesisId  String?
-  filename  String
-  fileType  String   // docx | pdf | txt
-  sizeBytes Int
-  data      Bytes?   // octets d'origine — PDFs uniquement (OCR différé) ; null pour docx/txt
-  text      String   // texte extrait (confirmable/éditable par l'utilisateur)
-  pages     Int?
-  limits    String   @default("[]") // JSON: [{ kind, detail }] — limites de l'extraction
-  scanned   Boolean  @default(false) // PDF probablement scanné (pages sans texte)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  thesisId    String?
+  filename    String
+  fileType    String   // docx | pdf | txt
+  sizeBytes   Int
+  data        Bytes?   // octets d'origine — PDFs uniquement (OCR différé) ; null pour docx/txt
+  text        String   // texte extrait (confirmable/éditable par l'utilisateur)
+  pages       Int?
+  limits      String   @default("[]") // JSON: [{ kind, detail }] — limites de l'extraction
+  scanned     Boolean  @default(false) // PDF probablement scanné (pages sans texte)
+  // Résumé fenêtré (pattern RLM — cf. src/lib/articles/windowed-summary.ts) :
+  // lecture bornée par fenêtres avec chevauchement + notes de checkpoint +
+  // consolidation avec « Lacunes de couverture ». Le résumé remplace le texte
+  // brut tronqué dans les prompts d'article quand le document dépasse le budget.
+  summary     String   @default("")  // résumé structuré (markdown, cible ≤ 5 000 car.)
+  summaryMeta String   @default("{}") // JSON : { tier, windowsPlanned, windowsSummarized, windowsFailed, windowsUnread, boundaryPartials, coverageGaps, durationMs }
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@index([thesisId])
 }
@@ -644,4 +651,48 @@ model ResearchProvenance {
 
   @@index([status])
   @@index([createdAt])
+}
+
+// Harnais d'éval DÉTERMINISTE (P2-7 — inspiration Feynman evals) :
+// chaque exécution du harnais persiste sa fiche de score. Aucun juge
+// LLM — les métriques sont des fractions de comptages bruts contre les
+// registres officiels (api.crossref.org / export.arxiv.org / GET URL),
+// donc reproductibles. Le rapport lui-même n'est PAS stocké (volumineux,
+// déjà côté client) ; seuls les verdicts et comptages le sont.
+// Payloads JSON-dans-String (patron du dépôt, cf. Job.result).
+model EvalRun {
+  id             String   @id @default(cuid())
+  provenanceId   String?  // run de recherche évalué, si connu (traçabilité)
+  topic          String   // sujet du rapport évalué (étiquette libre)
+  sourceMode     String   // "web" | "academic" | "manual" (rapport collé)
+  reportChars    Int      // taille du rapport évalué (contexte)
+  status         String   // SCORED | BLOCKED — un BLOCKED n'est pas une sanction
+  score          Float?   // score global 0-1 (null si BLOCKED)
+  grade          String?  // A | B | C | D (null si BLOCKED)
+  metrics        String   @default("{}") // JSON — comptages bruts (EvalMetrics)
+  dimensions     String   @default("{}") // JSON — 4 dimensions 0-1 ou null
+  entries        String   @default("[]") // JSON — verdict par entrée de source
+  checks         String   @default("[]") // JSON — QUOI mesuré et COMMENT
+  summary        String   @default("")   // résumé court affichable
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([grade])
+}
+
+// Persistance des jobs Article → Code (paper2code). Le store mémoire de
+// la route garde la conduite des jobs vivants ; cette table rend les
+// événements et le statut survivants à un redémarrage du serveur :
+// un job retrouvé en base avec le statut « running » est honnêtement
+// signalé « interrupted » au client (le pipeline a été coupé, pas fini).
+// events : JSON sérialisé du tableau d'événements (patron JSON-dans-String).
+model Paper2CodeJob {
+  id        String   @id
+  status    String   // running | done | error | cancelled | interrupted
+  events    String   @default("[]") // JSON — événements émis par le pipeline
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+  @@index([status])
 }

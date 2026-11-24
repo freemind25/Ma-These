@@ -10,7 +10,7 @@ import {
 import { getHardcodedKey } from "@/lib/ai/hardcoded-keys";
 import { getAiConfigFromRequest } from "@/lib/ai/config-cookie";
 import { gatewayFetch } from "@/lib/ai/gateway-fetch";
-import { createSdkClient } from "@/lib/ai/zai-config";
+import { createSdkClient, type SdkModuleLike } from "@/lib/ai/zai-config";
 
 // ═══════════════════════════════════════
 // POST /api/ai-test — Test AI provider connection
@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
 
     if (backend === "zai") {
       // Dynamic import — SDK is serverExternalPackages, may not exist in standalone/desktop
-      let SDK: any;
+      let SDK: SdkModuleLike | undefined;
       try {
         SDK = await import("z-ai-web-dev-sdk");
       } catch {

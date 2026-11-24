@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { NextRequest } from "next/server";
+import { db } from "@/lib/db";
 import {
   type AiProviderId,
   PROVIDER_BASE_URLS,
@@ -14,6 +15,15 @@ import { gatewayFetch } from "@/lib/ai/gateway-fetch";
 import { getHardcodedKey } from "@/lib/ai/hardcoded-keys";
 import { generateCompletion } from "@/lib/ai/zai-client";
 import { getAiConfigFromRequest } from "@/lib/ai/config-cookie";
+import {
+  auditGeneratedCode,
+  type CodeAuditResult,
+} from "@/lib/paper2code/audit";
+import {
+  fetchRepoContext,
+  repoContextForPrompt,
+  type RepoContext,
+} from "@/lib/paper2code/github-repo";
 
 // ─── Types ───────────────────────────────────────────────
 
@@ -21,6 +31,8 @@ interface GenerateRequest {
   paperText: string;
   provider: AiProviderId;
   model: string;
+  /** Dépôt GitHub officiel de l'article (optionnel) — contexte de reproduction. */
+  repoUrl?: string;
 }
 
 interface PlanResult {
@@ -35,11 +47,11 @@ interface PlanResult {
 
 // ─── Prompts ─────────────────────────────────────────────
 
-const PLANNING_SYSTEM = `You are an expert ML researcher and Python software architect. Given a research paper, create a comprehensive plan to reproduce its method as a Python codebase.`;
+const PLANNING_SYSTEM = `You are an expert ML researcher and Python software architect. Given a research paper, create a comprehensive plan to reproduce its method as a Python codebase. If an OFFICIAL REFERENCE REPOSITORY is provided, treat it as ground truth for architecture and default values.`;
 
-function planningPrompt(paperText: string): string {
+function planningPrompt(paperText: string, repoSection: string = ""): string {
   return `Read this research paper and create a detailed reproduction plan.
-
+${repoSection ? `\n${repoSection}\n` : ""}
 PAPER:\n${paperText}
 
 Return a JSON object with EXACTLY these fields:
@@ -129,6 +141,59 @@ STRICT RULES:
 9. If a required configuration field or input is missing/empty at runtime, raise a ValueError that names the EXACT config.yaml field to edit and gives an example value (e.g. "No cities specified for analysis - add a 'cities:' list of city names to config.yaml, e.g. cities: [Paris, London]").
 
 Output Python code only, no explanation, no markdown fences.`;
+}
+
+// ─── Auto-correction (boucle audit → régénération → ré-audit) ──
+//
+// L'audit déterministe (P3-9) peut renvoyer un verdict FAIL (constats
+// FATAL : placeholders TODO/pass/NotImplementedError, fichiers vides,
+// imports internes cassés). Sans boucle de correction, l'utilisateur
+// reçoit un code inutilisable en l'état. Cette boucle régénère les
+// fichiers flaggés avec les constats d'audit en entrée du prompt, puis
+// ré-audite mécaniquement — jusqu'à MAX_CORRECTION_ROUNDS passes, en
+// s'arrêtant dès que le verdict n'est plus FAIL. Chaque passe émet des
+// événements « correction » visibles dans la zone de progression et
+// l'onglet Audit (traçabilité de ce qui a été corrigé).
+const MAX_CORRECTION_ROUNDS = 2;
+
+const CORRECTION_SYSTEM = `You are an expert Python developer fixing deterministic audit findings in generated ML code. Rewrite the file so every finding is resolved, keeping the parts that already pass intact.`;
+
+function correctionPrompt(
+  plan: PlanResult,
+  filename: string,
+  currentCode: string,
+  findingsText: string,
+  fileAnalysis: string,
+  partnerCode: string
+): string {
+  return `Fix ALL audit findings in the generated file "${filename}".
+
+## Audit findings for ${filename}
+${findingsText}
+
+## Current code of ${filename}
+\`\`\`python
+${currentCode}
+\`\`\`
+
+## Paper Summary
+${plan.overview}
+
+## Configuration (config.yaml)
+${plan.config_yaml}
+
+## Logic Analysis for ${filename}
+${fileAnalysis}
+
+${partnerCode ? `## Partner Files (unchanged, imports must match them exactly)\n${partnerCode}` : ""}
+
+STRICT RULES:
+1. Output the COMPLETE corrected file "${filename}" — not a diff, not fragments, not an explanation.
+2. Remove every TODO / FIXME / NotImplementedError / "pass" placeholder / "..." body. Implement the real logic instead — a minimal but honest implementation is always better than a placeholder.
+3. Keep imports consistent with the partner files shown: import ONLY symbols that are actually defined there.
+4. Preserve the parts of the current code that already pass the audit — do not rewrite what works.
+5. Follow PEP 8, strong typing, docstrings, config-driven values (raise a ValueError naming the exact config.yaml field if a required field is missing).
+6. Output Python code only, no explanation, no markdown fences.`;
 }
 
 // ─── Helpers ─────────────────────────────────────────────
@@ -387,8 +452,10 @@ function extractCode(text: string): string {
 //   GET    → polling : {status, events nouveaux depuis cursor, cursor}
 //   DELETE → annulation demandée
 // Chaque requête est courte (< 2 s) : plus aucune connexion longue à
-// couper. Un redémarrage du serveur perd les jobs (404 → message
-// explicite côté client, la génération est relancable).
+// couper. Les événements et le statut de chaque job sont en outre
+// PERSISTÉS en base (Paper2CodeJob, écriture débounce) : un job fini ou
+// interrompu survit à un redémarrage du serveur — le GET le retrouve et
+// le signale honnêtement « interrupted » si le pipeline a été coupé.
 
 type JobStatus = "running" | "done" | "error" | "cancelled";
 
@@ -430,6 +497,41 @@ function jsonResponse(payload: unknown, status: number): Response {
   });
 }
 
+// ─── Persistance des jobs (survit à un redémarrage) ─────────
+// Best-effort : un échec d'écriture ne doit JAMAIS casser le pipeline
+// (journalisé, le job continue en mémoire). Pendant le run, écriture
+// débounce ; flush immédiat à chaque changement de statut.
+
+const PERSIST_DEBOUNCE_MS = 500;
+const persistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+async function persistJobNow(job: GenerateJob): Promise<void> {
+  const t = persistTimers.get(job.id);
+  if (t) {
+    clearTimeout(t);
+    persistTimers.delete(job.id);
+  }
+  try {
+    const data = { status: job.status, events: JSON.stringify(job.events) };
+    await db.paper2CodeJob.upsert({
+      where: { id: job.id },
+      update: data,
+      create: { id: job.id, ...data },
+    });
+  } catch (err) {
+    console.error("[paper2code/generate] persistance du job échouée :", err);
+  }
+}
+
+function schedulePersist(job: GenerateJob): void {
+  if (persistTimers.has(job.id)) return;
+  const t = setTimeout(() => {
+    persistTimers.delete(job.id);
+    void persistJobNow(job);
+  }, PERSIST_DEBOUNCE_MS);
+  persistTimers.set(job.id, t);
+}
+
 // ─── Pipeline (tâche de fond d'un job) ──────────────────────
 
 interface RunArgs {
@@ -440,6 +542,8 @@ interface RunArgs {
   provider: AiProviderId;
   model: string;
   apiKey: string;
+  /** Dépôt GitHub officiel (P3-12) — undefined si non fourni. */
+  repoUrl?: string;
 }
 
 async function runGenerateJob(args: RunArgs): Promise<void> {
@@ -448,12 +552,48 @@ async function runGenerateJob(args: RunArgs): Promise<void> {
 
   function emit(event: Record<string, unknown>): void {
     job.events.push(event);
+    schedulePersist(job);
   }
   function isCancelled(): boolean {
     return job.cancelRequested;
   }
 
   try {
+    // ═══════════════════════════════════════
+    // STAGE 0: RÉFÉRENCE GITHUB (P3-12, optionnel)
+    // ═══════════════════════════════════════
+    let repoCtx: RepoContext | null = null;
+    let repoSection = "";
+    if (args.repoUrl && args.repoUrl.trim().length > 0) {
+      emit({
+        type: "progress",
+        stage: "repo",
+        step: 0,
+        total: 1,
+        message: `Référence GitHub : lecture du dépôt...`,
+      });
+      repoCtx = await fetchRepoContext(args.repoUrl);
+      emit({ type: "result", stage: "repo", data: repoCtx });
+      if (repoCtx.status === "ok") {
+        repoSection = repoContextForPrompt(repoCtx);
+        emit({
+          type: "progress",
+          stage: "repo",
+          step: 1,
+          total: 1,
+          message: `Dépôt ${repoCtx.label} lu : ${repoCtx.stats?.filesListed ?? 0} fichier(s) listé(s), ${repoCtx.stats?.keyFilesFetched ?? 0} extrait(s) clé(s) — la planification s'alignera sur l'implémentation officielle.`,
+        });
+      } else {
+        emit({
+          type: "progress",
+          stage: "repo",
+          step: 1,
+          total: 1,
+          message: `Dépôt non lu (${repoCtx.note ?? "indisponible"}) — la planification continue sur le texte de l'article seul.`,
+        });
+      }
+    }
+
     // ═══════════════════════════════════════
     // STAGE 1: PLANNING
     // ═══════════════════════════════════════
@@ -484,7 +624,7 @@ async function runGenerateJob(args: RunArgs): Promise<void> {
     try {
       planRaw = await callLLM(
         PLANNING_SYSTEM,
-        planningPrompt(args.llmPaperText),
+        planningPrompt(args.llmPaperText, repoSection),
         args.provider,
         args.model,
         args.apiKey
@@ -504,7 +644,7 @@ async function runGenerateJob(args: RunArgs): Promise<void> {
       if (isCancelled()) { job.status = "cancelled"; return; }
       planRaw = await callLLM(
         PLANNING_SYSTEM,
-        planningPrompt(args.llmPaperText),
+        planningPrompt(args.llmPaperText, repoSection),
         args.provider,
         args.model,
         args.apiKey
@@ -676,6 +816,185 @@ async function runGenerateJob(args: RunArgs): Promise<void> {
     }
 
     // ═══════════════════════════════════════
+    // STAGE 4: AUDIT DÉTERMINISTE (P3-9)
+    // ═══════════════════════════════════════
+    // Chaîne de traçabilité papier → config → code : contrôles
+    // mécaniques (aucun appel LLM), constats FATAL/MAJEUR/MINEUR.
+    emit({
+      type: "progress",
+      stage: "audit",
+      step: 0,
+      total: 1,
+      message: "Audit du code (contrôles déterministes)...",
+    });
+    let audit = auditGeneratedCode(plan, codes, analyses);
+    emit({ type: "result", stage: "audit", data: audit });
+    emit({
+      type: "progress",
+      stage: "audit",
+      step: 1,
+      total: 1,
+      message: audit.summary,
+    });
+
+    // ═══════════════════════════════════════
+    // STAGE 5: AUTO-CORRECTION (verdict FAIL → régénération → ré-audit)
+    // ═══════════════════════════════════════
+    // Les constats FATAL bloquants sont corrigés automatiquement : chaque
+    // fichier flaggé est régénéré avec les constats d'audit dans le prompt,
+    // puis l'audit mécanique est relancé. La boucle s'arrête au verdict
+    // non-FAIL ou après MAX_CORRECTION_ROUNDS passes (honnêteté : le
+    // verdict final, même s'il reste FAIL, est présenté tel quel).
+    const correctionRounds: Array<{
+      round: number;
+      files: string[];
+      audit: CodeAuditResult;
+    }> = [];
+
+    for (
+      let round = 1;
+      round <= MAX_CORRECTION_ROUNDS && audit.verdict === "FAIL";
+      round++
+    ) {
+      if (isCancelled()) { job.status = "cancelled"; return; }
+
+      // Fichiers porteurs d'au moins un constat FATAL (bloquant) — déduits,
+      // uniques, dans l'ordre du plan pour la stabilité.
+      const flagged = [
+        ...new Set(
+          audit.findings
+            .filter((f) => f.severity === "FATAL" && f.file)
+            .map((f) => f.file as string)
+        ),
+      ].sort((a, b) => codeFiles.indexOf(a) - codeFiles.indexOf(b));
+      if (flagged.length === 0) break;
+
+      emit({
+        type: "progress",
+        stage: "correction",
+        step: 0,
+        total: flagged.length,
+        message: `🔧 Auto-correction (passe ${round}/${MAX_CORRECTION_ROUNDS}) : ${flagged.length} fichier(s) FATAL à corriger...`,
+      });
+
+      for (let i = 0; i < flagged.length; i++) {
+        if (isCancelled()) { job.status = "cancelled"; return; }
+        const filename = flagged[i];
+        emit({
+          type: "progress",
+          stage: "correction",
+          step: i + 1,
+          total: flagged.length,
+          message: `Correction de ${filename} (passe ${round}/${MAX_CORRECTION_ROUNDS})...`,
+        });
+
+        // Constats de CE fichier, FATAL en tête — c'est le feedback qui
+        // pilote la correction (le LLM sait exactement quoi réparer).
+        const fileFindings = audit.findings
+          .filter((f) => f.file === filename)
+          .sort((a, b) => (a.severity === "FATAL" ? -1 : b.severity === "FATAL" ? 1 : 0))
+          .map((f) => `- [${f.severity}] ${f.detail}`)
+          .join("\n");
+
+        // Code partenaire plafonné (même discipline que le codage) : le
+        // correcteur doit importer uniquement des symboles réellement
+        // définis chez les partenaires.
+        const partnerParts: string[] = [];
+        let partnerLen = 0;
+        for (const f of codeFiles) {
+          if (f === filename || !codes[f]) continue;
+          const body = capSection(`code de ${f}`, codes[f], CAP_PREV_CODE_PER_FILE);
+          const block = `### ${f}\n\`\`\`python\n${body}\n\`\`\`\n`;
+          if (partnerLen + block.length > CAP_PREV_CODE_TOTAL) break;
+          partnerParts.push(block);
+          partnerLen += block.length;
+        }
+
+        try {
+          const raw = await callLLMResilient(
+            `Correction de ${filename}`,
+            CORRECTION_SYSTEM,
+            correctionPrompt(
+              plan,
+              filename,
+              capSection(`code actuel de ${filename}`, codes[filename] || "", CAP_PREV_CODE_PER_FILE * 2),
+              fileFindings,
+              capSection(`analyse de ${filename}`, analyses[filename] || "", CAP_ANALYSIS),
+              partnerParts.join("\n")
+            ),
+            args.provider,
+            args.model,
+            args.apiKey,
+            (m) => emit({ type: "progress", stage: "correction", step: i + 1, total: flagged.length, message: m }),
+            () => emit({ type: "progress", stage: "correction", step: i + 1, total: flagged.length, message: `Correction de ${filename} (passe ${round})...` })
+          );
+          callCount++;
+          const fixed = extractCode(raw);
+          if (fixed && fixed.trim().length > 0) {
+            codes[filename] = fixed;
+            emit({ type: "result", stage: "correction", file: filename, content: fixed, round });
+            emit({
+              type: "progress",
+              stage: "correction",
+              step: i + 1,
+              total: flagged.length,
+              message: `✓ ${filename} corrigé (${fixed.split("\n").length} lignes)`,
+            });
+          } else {
+            emit({
+              type: "progress",
+              stage: "correction",
+              step: i + 1,
+              total: flagged.length,
+              message: `⚠️ Correction de ${filename} vide — code précédent conservé.`,
+            });
+          }
+        } catch (err) {
+          const msg = translateAiError(err instanceof Error ? err.message : String(err));
+          emit({
+            type: "progress",
+            stage: "correction",
+            step: i + 1,
+            total: flagged.length,
+            message: `⚠️ Correction de ${filename} échouée (${msg}) — code précédent conservé, le pipeline continue.`,
+          });
+        }
+      }
+
+      // Ré-audit mécanique sur les codes corrigés (aucun juge LLM).
+      emit({
+        type: "progress",
+        stage: "correction",
+        step: flagged.length,
+        total: flagged.length,
+        message: `Ré-audit après correction (passe ${round})...`,
+      });
+      const reaudit = auditGeneratedCode(plan, codes, analyses);
+      correctionRounds.push({ round, files: flagged, audit: reaudit });
+      emit({
+        type: "result",
+        stage: "correction",
+        data: { round, files: flagged, audit: reaudit },
+      });
+      emit({
+        type: "progress",
+        stage: "correction",
+        step: flagged.length,
+        total: flagged.length,
+        message: reaudit.verdict === "FAIL"
+          ? `Ré-audit passe ${round} : ${reaudit.summary}`
+          : `✓ Ré-audit passe ${round} : ${reaudit.summary}`,
+      });
+      audit = reaudit;
+    }
+
+    // Verdict final (après corrections éventuelles) — émis en dernier pour
+    // que l'affichage corresponde toujours à l'état réel du code livré.
+    if (correctionRounds.length > 0) {
+      emit({ type: "result", stage: "audit", data: audit });
+    }
+
+    // ═══════════════════════════════════════
     // DONE
     // ═══════════════════════════════════════
     emit({
@@ -686,13 +1005,17 @@ async function runGenerateJob(args: RunArgs): Promise<void> {
         plan,
         codes,
         analyses,
+        audit,
+        corrections: correctionRounds.length,
       },
     });
     job.status = "done";
+    void persistJobNow(job);
   } catch (err) {
     const msg = translateAiError(err instanceof Error ? err.message : String(err));
     emit({ type: "error", message: msg });
     job.status = "error";
+    void persistJobNow(job);
   }
 }
 
@@ -717,6 +1040,8 @@ export async function POST(request: NextRequest) {
   const paperText = sanitizePaperText(body.paperText || "");
   const provider = (body.provider || cookieConfig?.provider || "groq") as AiProviderId;
   const model = body.model || cookieConfig?.model || "llama-3.3-70b-versatile";
+  // Dépôt GitHub de référence (P3-12) — optionnel, plafonné (une URL).
+  const repoUrl = typeof body.repoUrl === "string" ? body.repoUrl.trim().slice(0, 300) || undefined : undefined;
 
   if (paperText.length < 200) {
     return jsonResponse({ error: "Texte de l'article trop court (minimum 200 caractères)." }, 400);
@@ -746,6 +1071,7 @@ export async function POST(request: NextRequest) {
     createdAt: Date.now(),
   };
   jobs.set(job.id, job);
+  void persistJobNow(job); // ligne en base dès le démarrage
 
   // Texte réellement envoyé au LLM (plafonné) — l'analyse et le codage
   // n'utilisent pas paperText, seul l'appel de planification le porte.
@@ -762,11 +1088,13 @@ export async function POST(request: NextRequest) {
     provider,
     model,
     apiKey,
+    repoUrl,
   }).catch((err) => {
     console.error("[paper2code/generate] job crash:", err);
     if (job.status === "running") {
       job.events.push({ type: "error", message: "Erreur interne du pipeline de génération." });
       job.status = "error";
+      void persistJobNow(job);
     }
   });
 
@@ -781,8 +1109,35 @@ export async function GET(request: NextRequest) {
 
   const job = jobs.get(jobId);
   if (!job) {
+    // Repli : job fini ou interrompu retrouvé en base — survit à un
+    // redémarrage du serveur. Un statut « running » en base est
+    // nécessairement obsolète (plus aucun processus ne le porte) →
+    // signalé honnêtement « interrupted ».
+    try {
+      const row = await db.paper2CodeJob.findUnique({ where: { id: jobId } });
+      if (row) {
+        let events: Array<Record<string, unknown>> = [];
+        try {
+          events = JSON.parse(row.events) as Array<Record<string, unknown>>;
+        } catch {
+          events = [];
+        }
+        if (row.status === "running") {
+          void db.paper2CodeJob
+            .updateMany({ where: { id: jobId, status: "running" }, data: { status: "interrupted" } })
+            .catch(() => undefined);
+        }
+        const status = row.status === "running" ? "interrupted" : row.status;
+        return jsonResponse(
+          { status, events: events.slice(cursor), cursor: events.length },
+          200
+        );
+      }
+    } catch (err) {
+      console.error("[paper2code/generate] lecture du job persisté échouée :", err);
+    }
     return jsonResponse(
-      { error: "Tâche de génération introuvable (serveur redémarré ?). Relancez la génération." },
+      { error: "Tâche de génération introuvable (ni en mémoire ni en base). Relancez la génération." },
       404
     );
   }
@@ -802,7 +1157,20 @@ export async function DELETE(request: NextRequest) {
   const jobId = url.searchParams.get("jobId") || "";
   const job = jobs.get(jobId);
   if (!job) {
-    return jsonResponse({ error: "Tâche introuvable." }, 404);
+    // Tâche non active (déjà terminée ou serveur redémarré) : rien à
+    // annuler en mémoire — on borne le statut obsolète en base.
+    try {
+      await db.paper2CodeJob.updateMany({
+        where: { id: jobId, status: "running" },
+        data: { status: "interrupted" },
+      });
+    } catch {
+      /* best effort */
+    }
+    return jsonResponse(
+      { ok: true, note: "Tâche non active (déjà terminée ou serveur redémarré) — rien à annuler." },
+      200
+    );
   }
   // Annulation : le pipeline s'arrête entre deux appels LLM (l'appel en
   // cours, borné par le timeout de 3 min, s'achève mais son résultat est
@@ -810,5 +1178,6 @@ export async function DELETE(request: NextRequest) {
   // son polling au tick suivant.
   job.cancelRequested = true;
   if (job.status === "running") job.status = "cancelled";
+  void persistJobNow(job);
   return jsonResponse({ ok: true }, 200);
 }

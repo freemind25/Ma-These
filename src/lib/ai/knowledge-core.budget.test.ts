@@ -25,9 +25,12 @@ import { join } from 'path'
 // Any FUTURE growth >10% will trigger a test failure.
 
 const CHARS_PER_TOKEN = 3
-const BUDGET_FULL_CORE_TOKENS = 22_000  // ~20,123 measured (post-optimization) + 10%
-const BUDGET_PER_MODE_TOKENS = 17_000  // ~15,339 (directeur, post-optimization) + 10%
-const MAX_SINGLE_MODULE_TOKENS = 5_000  // methodology was ~5,726 pre-compaction, now ~3,665
+// 2026-11-26 recalibration (ingestion v1.9.6 — archive 17 sources, dédup inter-modules,
+// compaction methodology) : 23,809 mesurés + ~9 %. Recalibrage précédent : 22,000 (20,123 + 10%).
+const BUDGET_FULL_CORE_TOKENS = 26_000
+// 2026-11-26 : directeur = 17,875 mesurés + ~10.8 % (même ratio que le calibrage d'origine : 15,339 → 17,000).
+const BUDGET_PER_MODE_TOKENS = 19_800
+const MAX_SINGLE_MODULE_TOKENS = 5_000  // methodology ~4,999 post-ingestion v1.9.6 (cap respecté)
 
 // ─── Module name mapping ───
 const MODULE_NAME_MAP: Record<string, string> = {

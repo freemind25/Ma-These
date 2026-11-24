@@ -218,9 +218,20 @@ export async function GET(request: NextRequest) {
       select: {
         id: true, filename: true, fileType: true, sizeBytes: true,
         pages: true, scanned: true, limits: true, createdAt: true,
+        text: true, summary: true, summaryMeta: true,
       },
     });
-    return NextResponse.json({ data: docs, meta: { count: docs.length } });
+    // Liste légère : le texte intégral n'est pas renvoyé, seulement sa
+    // longueur (et le résumé + méta pour l'affichage du badge fenêtré).
+    return NextResponse.json({
+      data: docs.map((d) => ({
+        ...d,
+        text: undefined as unknown,
+        textLength: d.text?.length ?? 0,
+        preview: undefined as unknown,
+      })),
+      meta: { count: docs.length },
+    });
   } catch (error) {
     console.error("[GET /api/article-imports] Error:", error);
     return NextResponse.json({ error: "Erreur de lecture des imports." }, { status: 500 });

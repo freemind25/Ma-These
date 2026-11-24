@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { ServiceQuotaBadges } from "@/components/service-quota-badges";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +49,9 @@ import {
   Wand2,
   FileArchive,
   HelpCircle,
+  ShieldCheck,
+  Github,
+  Wrench,
 } from "lucide-react";
 import {
   Dialog,
@@ -61,6 +65,11 @@ import {
   downloadBlob,
   PAPER2CODE_ZIP_NAME,
 } from "./zip-export";
+import type {
+  CodeAuditResult,
+  AuditFinding,
+} from "@/lib/paper2code/audit";
+import type { RepoContext } from "@/lib/paper2code/github-repo";
 import { ExtractStructuredDialog } from "./extract-structured-panel";
 import { JatsDialog } from "./jats-panel";
 import { toast } from "sonner";
@@ -89,9 +98,27 @@ interface StreamEvent {
   message?: string;
   file?: string;
   content?: string;
-  data?: PlanResult;
-  stats?: { files: number; calls: number; plan: PlanResult; codes: Record<string, string>; analyses: Record<string, string> };
+  /** passe d'auto-correction (événements stage "correction") */
+  round?: number;
+  data?: PlanResult | CodeAuditResult | RepoContext | CorrectionRoundData;
+  stats?: {
+    files: number;
+    calls: number;
+    plan: PlanResult;
+    codes: Record<string, string>;
+    analyses: Record<string, string>;
+    audit?: CodeAuditResult;
+    /** nombre de passes d'auto-correction effectuées (0 = aucun FAIL) */
+    corrections?: number;
+  };
   error?: string;
+}
+
+/** Ré-audit mécanique après une passe d'auto-correction (STAGE 5). */
+interface CorrectionRoundData {
+  round: number;
+  files: string[];
+  audit: CodeAuditResult;
 }
 
 // Fournisseurs proposés dans le sélecteur du module. « zai » en tête :
@@ -123,16 +150,23 @@ function translateTransportError(msg: string): string {
   return msg;
 }
 
-/**
- * Hiccup réseau ISOLÉ sur une requête de polling (timeout 10 s, fetch
+/** Hiccup réseau ISOLÉ sur une requête de polling (timeout 10 s, fetch
  * raté) : on retente au tick suivant sans rien casser. À distinguer des
  * erreurs fatales (404 job perdu, 400) qui interrompent le suivi.
  */
 class TransportPollError extends Error {}
 
+/** Trie les constats d'audit par gravité décroissante (FATAL → MINEUR). */
+const SEVERITY_ORDER: Record<string, number> = { FATAL: 0, MAJEUR: 1, MINEUR: 2 };
+function sortFindings(findings: AuditFinding[]): AuditFinding[] {
+  return [...findings].sort(
+    (a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3)
+  );
+}
+
 /** Réponse de polling de /api/paper2code/generate (GET ?jobId&cursor). */
 interface PollResponse {
-  status: "running" | "done" | "error" | "cancelled";
+  status: "running" | "done" | "error" | "cancelled" | "interrupted";
   events: StreamEvent[];
   cursor: number;
   error?: string;
@@ -156,6 +190,14 @@ export function Paper2CodePage() {
   const [plan, setPlan] = useState<PlanResult | null>(null);
   const [analyses, setAnalyses] = useState<Record<string, string>>({});
   const [codes, setCodes] = useState<Record<string, string>>({});
+  // P3-9 : audit déterministe du code (contrôles mécaniques post-codage)
+  const [audit, setAudit] = useState<CodeAuditResult | null>(null);
+  // Auto-correction : historique des passes (STAGE 5 — verdict FAIL →
+  // régénération des fichiers FATAL → ré-audit mécanique).
+  const [corrections, setCorrections] = useState<CorrectionRoundData[]>([]);
+  // P3-12 : dépôt GitHub de référence (optionnel)
+  const [repoUrl, setRepoUrl] = useState("");
+  const [repoCtx, setRepoCtx] = useState<RepoContext | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expandedFiles, setExpandedFiles] = useState<Set<string>>(new Set());
   const [copiedFile, setCopiedFile] = useState<string | null>(null);
@@ -199,17 +241,43 @@ export function Paper2CodePage() {
       if (event.stage === "analyzing" && event.step === 1) setActiveTab("analyse");
       if (event.stage === "coding" && event.step === 1) setActiveTab("code");
     }
-    if (event.type === "result" && event.stage === "planning" && event.data) setPlan(event.data);
+    if (event.type === "result" && event.stage === "planning" && event.data) setPlan(event.data as PlanResult);
+    if (event.type === "result" && event.stage === "repo" && event.data) {
+      setRepoCtx(event.data as RepoContext);
+    }
     if (event.type === "result" && event.stage === "analyzing" && event.file) {
-      setAnalyses((prev) => ({ ...prev, [event.file!]: event.content || "" }));
+      const file = event.file;
+      setAnalyses((prev) => ({ ...prev, [file]: event.content || "" }));
     }
     if (event.type === "result" && event.stage === "coding" && event.file) {
-      setCodes((prev) => ({ ...prev, [event.file!]: event.content || "" }));
+      const file = event.file;
+      setCodes((prev) => ({ ...prev, [file]: event.content || "" }));
+    }
+    if (event.type === "result" && event.stage === "correction" && event.file) {
+      // Fichier corrigé : le code affiché dans l'onglet Code est remplacé
+      // par la version corrigée (le ZIP exporte cette version).
+      const file = event.file;
+      setCodes((prev) => ({ ...prev, [file]: event.content || "" }));
+    }
+    if (event.type === "result" && event.stage === "correction" && event.data) {
+      const d = event.data as CorrectionRoundData;
+      setCorrections((prev) => [...prev, d]);
+      setAudit(d.audit);
+    }
+    if (event.type === "result" && event.stage === "audit" && event.data) {
+      setAudit(event.data as CodeAuditResult);
+      setActiveTab("audit");
     }
     if (event.type === "error") setError(event.message || "Erreur inconnue.");
     if (event.type === "done") {
-      toast.success(`Code genere avec succes (${event.stats?.files} fichiers, ${event.stats?.calls} appels LLM).`);
-      setActiveTab("code");
+      const rounds = event.stats?.corrections ?? 0;
+      toast.success(
+        rounds > 0
+          ? `Code genere avec succes (${event.stats?.files} fichiers, ${event.stats?.calls} appels LLM, ${rounds} passe${rounds > 1 ? "s" : ""} d'auto-correction).`
+          : `Code genere avec succes (${event.stats?.files} fichiers, ${event.stats?.calls} appels LLM).`
+      );
+      if (event.stats?.audit) setAudit(event.stats.audit);
+      setActiveTab("audit");
     }
   }, []);
 
@@ -220,6 +288,9 @@ export function Paper2CodePage() {
     setPlan(null);
     setAnalyses({});
     setCodes({});
+    setAudit(null);
+    setCorrections([]);
+    setRepoCtx(null);
     setActiveTab("plan");
     setProgress({ stage: "planning", step: 0, total: 1, message: "" });
     runCtlRef.current = { jobId: null, stopped: false };
@@ -230,7 +301,7 @@ export function Paper2CodePage() {
       const res = await fetch("/api/paper2code/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paperText, provider, model }),
+        body: JSON.stringify({ paperText, provider, model, repoUrl: repoUrl.trim() || undefined }),
       });
       const data = (await res.json()) as { jobId?: string; error?: string };
       if (!res.ok || !data.jobId) {
@@ -285,6 +356,18 @@ export function Paper2CodePage() {
           handleEvent(ev);
         }
         cursor = resp.cursor;
+        if (resp.status === "interrupted") {
+          // Job retrouvé en base après redémarrage du serveur : les
+          // événements déjà produits sont affichés, mais le pipeline
+          // a été coupé — honnêteté : coupé ne veut pas dire fini.
+          toast.warning(
+            "Génération interrompue par un redémarrage du serveur — événements récupérés affichés ci-dessous. Relancez pour refaire le run."
+          );
+          setError(
+            "Le serveur a redémarré pendant la génération : le pipeline a été coupé. Les événements récupérés en base sont affichés ; relancez la génération pour un run complet."
+          );
+          return;
+        }
         if (resp.status !== "running") return; // done | error | cancelled — UI déjà mise à jour par les events
       }
     } catch (err) {
@@ -296,7 +379,7 @@ export function Paper2CodePage() {
         toast.error(msg);
       }
     } finally { setGenerating(false); runCtlRef.current = null; }
-  }, [paperText, provider, model, handleEvent]);
+  }, [paperText, provider, model, repoUrl, handleEvent]);
 
   const handleCancel = useCallback(() => {
     const ctl = runCtlRef.current;
@@ -381,9 +464,8 @@ export function Paper2CodePage() {
 
   /**
    * Export ZIP réel : fichiers Python séparés + requirements.txt +
-   * config.yaml + README.md pré-rempli + docs (architecture, analyses).
-   * En cas d'échec de construction (aucun code généré, erreur JSZip), un
-   * toast explicite remplace le téléchargement.
+   * config.yaml + README.md pré-rempli + docs (architecture, analyses,
+   * audit déterministe).
    */
   const downloadZip = async () => {
     if (!plan) return;
@@ -397,7 +479,7 @@ export function Paper2CodePage() {
     }
     setZipping(true);
     try {
-      const blob = await buildPaper2CodeZip(plan, codes, analyses);
+      const blob = await buildPaper2CodeZip(plan, codes, analyses, audit ?? undefined);
       downloadBlob(blob, PAPER2CODE_ZIP_NAME);
       toast.success("Export ZIP téléchargé", {
         description: "Décompressez le dossier puis suivez le README.md inclus (pip install -r requirements.txt).",
@@ -533,6 +615,49 @@ export function Paper2CodePage() {
               disabled={generating}
             />
           </div>
+          {/* Dépôt GitHub officiel (optionnel) — grounding de la reproduction */}
+          <div className="flex flex-col gap-1.5">
+            <Label className="flex items-center gap-1.5">
+              <Github className="h-3.5 w-3.5" />
+              Dépôt GitHub officiel (optionnel)
+            </Label>
+            <input
+              type="url"
+              value={repoUrl}
+              onChange={(e) => setRepoUrl(e.target.value)}
+              placeholder="https://github.com/auteur/depot-officiel"
+              disabled={generating}
+              className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+              aria-label="URL du dépôt GitHub officiel de l'article"
+            />
+            {repoCtx && (
+              <div
+                className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+                  repoCtx.status === "ok"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300"
+                    : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300"
+                }`}
+              >
+                {repoCtx.status === "ok" ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                )}
+                <span>
+                  {repoCtx.status === "ok"
+                    ? `Dépôt ${repoCtx.label} lu${repoCtx.authMode === "token" ? " (jeton authentifié)" : " (anonyme)"} : ${repoCtx.stats?.filesListed ?? 0} fichier(s) listé(s), ${repoCtx.stats?.keyFilesFetched ?? 0} extrait(s) clé(s) — la planification s'est alignée sur l'implémentation officielle.`
+                    : `Dépôt non lu : ${repoCtx.note ?? "indisponible"} — génération effectuée sur le texte de l'article seul.`}
+                </span>
+              </div>
+            )}
+            {!repoCtx && (
+              <p className="text-xs text-muted-foreground">
+                Si l&apos;article possède une implémentation officielle publique, indiquez-la : l&apos;arborescence,
+                le README et les fichiers clés seront lus et la reproduction s&apos;alignera dessus (primes sur les suppositions).
+              </p>
+            )}
+            <ServiceQuotaBadges />
+          </div>
           <Separator />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
@@ -661,6 +786,23 @@ export function Paper2CodePage() {
                   <Code2 className="h-3.5 w-3.5" /> Code
                   {Object.keys(codes).length > 0 && <Badge variant="secondary" className="text-[9px] ml-1">{Object.keys(codes).length}/{fileList.length}</Badge>}
                 </TabsTrigger>
+                <TabsTrigger value="audit" className="gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Audit
+                  {audit && (
+                    <Badge
+                      variant="secondary"
+                      className={`text-[9px] ml-1 ${
+                        audit.verdict === "PASS"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                          : audit.verdict === "FAIL"
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+                            : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
+                      }`}
+                    >
+                      {audit.verdict === "PASS" ? "PASS" : audit.verdict === "FAIL" ? "FATAL" : "RÉSERVES"}
+                    </Badge>
+                  )}
+                </TabsTrigger>
               </TabsList>
 
               {/* Plan Tab */}
@@ -766,6 +908,156 @@ export function Paper2CodePage() {
                     </div>
                   ))}
               </TabsContent>
+
+              {/* Audit Tab — contrôles déterministes (P3-9) */}
+              <TabsContent value="audit" className="mt-4">
+                {!audit ? (
+                  <p className="text-sm text-muted-foreground text-center py-8">
+                    {generating
+                      ? "Audit en cours (contrôles déterministes après le codage)..."
+                      : "L'audit apparaitra ici apres la generation : traçabilité papier → config → code, placeholders, imports internes."}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {/* Bandeau verdict */}
+                    <div
+                      className={`flex items-start gap-3 rounded-lg border px-4 py-3 ${
+                        audit.verdict === "PASS"
+                          ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-950/20"
+                          : audit.verdict === "FAIL"
+                            ? "border-red-200 bg-red-50 dark:border-red-800/50 dark:bg-red-950/20"
+                            : "border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/20"
+                      }`}
+                    >
+                      <ShieldCheck
+                        className={`h-5 w-5 shrink-0 mt-0.5 ${
+                          audit.verdict === "PASS"
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : audit.verdict === "FAIL"
+                              ? "text-red-600 dark:text-red-400"
+                              : "text-amber-600 dark:text-amber-400"
+                        }`}
+                      />
+                      <div>
+                        <p className="text-sm font-semibold">
+                          Verdict : {audit.verdict === "PASS" ? "PASS — conforme" : audit.verdict === "FAIL" ? "FAIL — constats FATAL" : "PASS avec réserves"}
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-0.5">{audit.summary}</p>
+                      </div>
+                    </div>
+
+                    {/* Historique des passes d'auto-correction (STAGE 5) */}
+                    {corrections.length > 0 && (
+                      <div className="rounded-lg border border-violet-200 bg-violet-50/60 dark:border-violet-900/50 dark:bg-violet-950/20 px-4 py-3">
+                        <p className="text-sm font-semibold flex items-center gap-2">
+                          <Wrench className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                          Auto-correction — {corrections.length} passe{corrections.length > 1 ? "s" : ""}
+                        </p>
+                        <ul className="mt-2 space-y-1.5">
+                          {corrections.map((c) => (
+                            <li key={`correction-${c.round}`} className="text-xs text-muted-foreground leading-relaxed">
+                              <span className="font-medium text-foreground">Passe {c.round}</span> — fichiers corrigés :{" "}
+                              <span className="font-mono">{c.files.join(", ")}</span>
+                              {" → "}ré-audit :{" "}
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] px-1.5 py-0 h-4 ${
+                                  c.audit.verdict === "PASS"
+                                    ? "border-emerald-300 text-emerald-700 dark:text-emerald-300"
+                                    : c.audit.verdict === "FAIL"
+                                      ? "border-red-300 text-red-700 dark:text-red-300"
+                                      : "border-amber-300 text-amber-700 dark:text-amber-300"
+                                }`}
+                              >
+                                {c.audit.verdict}
+                              </Badge>
+                              <span className="ml-1">({c.audit.summary})</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="text-[11px] text-muted-foreground mt-2">
+                          Chaque passe régénère les fichiers marqués FATAL avec les constats d&apos;audit en entrée, puis relance l&apos;audit mécanique (aucun juge LLM).
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Constats par gravité décroissante */}
+                    {audit.findings.length > 0 ? (
+                      <div className="space-y-2">
+                        <h3 className="text-sm font-semibold">Constats ({audit.findings.length})</h3>
+                        {sortFindings(audit.findings).map((f, i) => (
+                          <div
+                            key={`finding-${i}`}
+                            className={`rounded-lg border px-3 py-2.5 ${
+                              f.severity === "FATAL"
+                                ? "border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/10"
+                                : f.severity === "MAJEUR"
+                                  ? "border-amber-200 bg-amber-50/60 dark:border-amber-900/50 dark:bg-amber-950/10"
+                                  : "border-border bg-muted/40"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 mb-1">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] px-1.5 py-0 h-4 ${
+                                  f.severity === "FATAL"
+                                    ? "border-red-300 text-red-700 dark:text-red-300"
+                                    : f.severity === "MAJEUR"
+                                      ? "border-amber-300 text-amber-700 dark:text-amber-300"
+                                      : "text-muted-foreground"
+                                }`}
+                              >
+                                {f.severity}
+                              </Badge>
+                              <span className="text-xs font-medium">{f.check}</span>
+                              {f.file && <span className="text-xs font-mono text-muted-foreground">{f.file}</span>}
+                            </div>
+                            <p className="text-xs text-muted-foreground leading-relaxed">{f.detail}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Aucun constat — chaîne papier → config → code traçable.
+                      </p>
+                    )}
+
+                    {/* Métriques */}
+                    <div>
+                      <h3 className="text-sm font-semibold mb-2">Métriques</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {[
+                          { label: "Fichiers planifiés", value: audit.stats.filesPlanned },
+                          { label: "Fichiers générés", value: audit.stats.filesGenerated },
+                          { label: "Vides/erreurs", value: audit.stats.filesEmptyOrError },
+                          { label: "Placeholders", value: audit.stats.placeholderFiles },
+                          { label: "Constantes config", value: `${audit.stats.constantsImplemented}/${audit.stats.numericConfigValues}` },
+                          { label: "Imports internes cassés", value: audit.stats.internalImportsBroken },
+                        ].map((m) => (
+                          <div key={m.label} className="rounded-lg border bg-muted/40 px-3 py-2">
+                            <p className="text-xs text-muted-foreground">{m.label}</p>
+                            <p className="text-sm font-semibold mt-0.5">{m.value}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Méthode (QUOI/COMMENT) */}
+                    <div>
+                      <h3 className="text-sm font-semibold mb-2">Ce qui a été contrôlé (méthode)</h3>
+                      <ul className="space-y-1.5">
+                        {audit.checks.map((c, i) => (
+                          <li key={`check-${i}`} className="text-xs text-muted-foreground flex gap-2 leading-relaxed">
+                            <span aria-hidden="true" className="text-primary">•</span>
+                            <span>{c}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
             </Tabs>
           </CardContent>
         </Card>
@@ -801,12 +1093,18 @@ export function Paper2CodePage() {
             <section>
               <h4 className="font-semibold text-foreground mb-1">1. Générer</h4>
               <p>
-                Collez le texte de l&apos;article (ou importez le PDF), choisissez le
-                fournisseur IA puis cliquez sur « Generer le code ». La
-                génération produit trois onglets : <strong>Planification</strong>{" "}
-                (vue d&apos;ensemble, fichiers, dépendances, architecture),{" "}
-                <strong>Analyse</strong> (rôle de chaque fichier) et{" "}
-                <strong>Code</strong> (les fichiers Python complets).
+                Collez le texte de l&apos;article (ou importez le PDF), indiquez
+                éventuellement l&apos;URL du <strong>dépôt GitHub officiel</strong> de
+                l&apos;article (l&apos;arborescence, le README et les fichiers clés seront
+                lus pour aligner la reproduction sur l&apos;implémentation des
+                auteurs), choisissez le fournisseur IA puis cliquez sur
+                « Generer le code ». La génération produit quatre onglets :{" "}
+                <strong>Planification</strong> (vue d&apos;ensemble, fichiers,
+                dépendances, architecture), <strong>Analyse</strong> (rôle de
+                chaque fichier), <strong>Code</strong> (les fichiers Python
+                complets) et <strong>Audit</strong> (contrôles déterministes :{' '}
+                traçabilité papier → config → code, placeholders, imports
+                internes, constats FATAL/MAJEUR/MINEUR).
               </p>
             </section>
 
@@ -829,7 +1127,9 @@ export function Paper2CodePage() {
                 <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">README.md</code>{" "}
                 pré-rempli (description, structure, commandes, dépannage).
                 Le sous-dossier <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">docs/</code>{" "}
-                regroupe les diagrammes Mermaid et l&apos;analyse de chaque fichier.
+                regroupe les diagrammes Mermaid, l&apos;analyse de chaque fichier et{" "}
+                <code className="font-mono text-xs bg-muted px-1 py-0.5 rounded">audit.md</code> (constats
+                de l&apos;audit déterministe, par gravité décroissante).
                 Le bouton « TXT » conserve l&apos;ancien export tout-en-un.
               </p>
             </section>

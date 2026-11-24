@@ -7,6 +7,7 @@ import {
   soutenanceGenerateSchema,
   normalizeSoutenanceSlides,
   normalizeSoutenanceQuestions,
+  normalizeSoutenanceEli5,
   serializeSoutenanceRecord,
   type SoutenanceSlide,
   type SoutenanceQuestionFamily,
@@ -15,6 +16,7 @@ import {
   buildSlidesSystemPrompt,
   buildSpeechSystemPrompt,
   buildQuestionsSystemPrompt,
+  buildEli5SystemPrompt,
 } from "@/lib/ai/prompts/soutenance-prompts";
 
 // ═══════════════════════════════════════
@@ -28,6 +30,7 @@ const GENERATION_CONFIG = {
   slides: { maxTokens: 2500 },
   speech: { maxTokens: 8000 },
   questions: { maxTokens: 6000 },
+  eli5: { maxTokens: 4000 },
 } as const;
 
 const CONTEXT_LIMITS = {
@@ -198,6 +201,18 @@ function coerceQuestions(parsed: unknown): SoutenanceQuestionFamily[] {
     .filter((f) => f.items.length > 0);
 }
 
+/** Coerce la sortie IA en liste de concepts ELI5 bruts (la normalisation cappe ensuite). */
+function coerceEli5(parsed: unknown): unknown[] {
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object" && Array.isArray((parsed as { eli5?: unknown }).eli5)) {
+    return (parsed as { eli5: unknown[] }).eli5;
+  }
+  if (parsed && typeof parsed === "object" && Array.isArray((parsed as { concepts?: unknown }).concepts)) {
+    return (parsed as { concepts: unknown[] }).concepts;
+  }
+  return [];
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -250,7 +265,9 @@ export async function POST(request: NextRequest) {
         ? buildSlidesSystemPrompt()
         : type === "speech"
           ? buildSpeechSystemPrompt(durationMin)
-          : buildQuestionsSystemPrompt(QUESTION_COUNT);
+          : type === "eli5"
+            ? buildEli5SystemPrompt()
+            : buildQuestionsSystemPrompt(QUESTION_COUNT);
 
     const providerConfig = resolveAiConfig(request);
 
@@ -298,19 +315,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ data: serializeSoutenanceRecord(record) });
     }
 
-    // type === "questions"
-    const questions = normalizeSoutenanceQuestions(coerceQuestions(extractJsonBlock(result.content)));
-    if (questions.length === 0) {
+    if (type === "questions") {
+      const questions = normalizeSoutenanceQuestions(coerceQuestions(extractJsonBlock(result.content)));
+      if (questions.length === 0) {
+        return NextResponse.json(
+          { error: "Réponse IA non structurée, relancez la génération" },
+          { status: 502 }
+        );
+      }
+      const questionsJson = JSON.stringify(questions);
+      const record = await db.soutenancePrep.upsert({
+        where: { thesisId: thesis.id },
+        update: { questions: questionsJson },
+        create: { thesisId: thesis.id, questions: questionsJson },
+      });
+      return NextResponse.json({ data: serializeSoutenanceRecord(record) });
+    }
+
+    // type === "eli5" — vulgarisation des concepts clés (technique de Feynman)
+    const eli5 = normalizeSoutenanceEli5(coerceEli5(extractJsonBlock(result.content)));
+    if (eli5.length === 0) {
       return NextResponse.json(
         { error: "Réponse IA non structurée, relancez la génération" },
         { status: 502 }
       );
     }
-    const questionsJson = JSON.stringify(questions);
+    const eli5Json = JSON.stringify(eli5);
     const record = await db.soutenancePrep.upsert({
       where: { thesisId: thesis.id },
-      update: { questions: questionsJson },
-      create: { thesisId: thesis.id, questions: questionsJson },
+      update: { eli5: eli5Json },
+      create: { thesisId: thesis.id, eli5: eli5Json },
     });
     return NextResponse.json({ data: serializeSoutenanceRecord(record) });
   } catch (error) {

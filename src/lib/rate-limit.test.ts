@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { checkRateLimit, getRateLimitRule, RATE_LIMIT_RULES, type RateLimitRule } from './rate-limit'
+import { describe, it, expect } from 'vitest'
+import { checkRateLimit, getRateLimitRule, type RateLimitRule } from './rate-limit'
 
 // Helper to reset the in-memory store between tests
 // We test via different keys to avoid cross-test contamination.

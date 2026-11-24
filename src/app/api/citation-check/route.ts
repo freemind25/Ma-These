@@ -512,7 +512,7 @@ function computeVerdict(citation: ParsedCitation, results: RegistryResult[], fab
 
   // Check title mismatch across registries
   if (citation.title && foundCount >= 2) {
-    const titles = results.filter(r => r.title).map(r => r.title!.toLowerCase().slice(0, 60));
+    const titles = results.flatMap((r) => (r.title ? [r.title.toLowerCase().slice(0, 60)] : []));
     const uniqueTitles = new Set(titles);
     if (uniqueTitles.size > 1) return "mismatch";
   }
