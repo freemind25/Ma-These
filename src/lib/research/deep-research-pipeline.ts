@@ -23,18 +23,29 @@ import {
   searchAcademicWorks,
   formatWorksForPrompt,
   formatWorksAsReferences,
+  openAlexWorkToFormatted,
   type CuratedWork,
   type OpenAlexWork,
 } from "@/lib/research/openalex";
 import {
   curateWorks,
   curationSummary,
+  computeCurationScore,
   CURATION_THRESHOLD_ACCEPTABLE,
 } from "@/lib/research/curation";
 import {
   fallbackAcademicSearch,
   fallbackSummary,
 } from "@/lib/research/academic-fallback";
+import {
+  auditReportCitations,
+  type CitationAudit,
+} from "@/lib/research/citation-audit";
+import {
+  writeResearchProvenance,
+  deriveSlug,
+  type ProvenanceSource,
+} from "@/lib/research/provenance";
 
 // ── ZAI SDK (web search + page reader) ────────────────────────────
 // Client partagé de zai-client : config validée (token exigé, retries sur
@@ -62,6 +73,8 @@ export interface DeepResearchInput {
   context?: string;
   sourceMode: "web" | "academic";
   providerConfig?: AiProviderConfig;
+  /** Id du job persistant si exécuté par le worker (traçabilité provenance) */
+  jobId?: string;
 }
 
 export interface DeepResearchResult {
@@ -377,6 +390,10 @@ export interface OpenAlexSearchStatus {
   budgetLikeError: boolean;
   /** Message d'erreur consolidé (traçabilité) */
   errorMessages: string;
+  /** Toutes les candidates brutes trouvées (traçabilité provenance) */
+  consulted: ProvenanceSource[];
+  /** Candidates écartées par la curation, avec raison (provenance) */
+  rejected: ProvenanceSource[];
 }
 
 /** Step 3c: Search OpenAlex + curation déterministe — mode "academic".
@@ -424,6 +441,37 @@ async function searchOpenAlexWorks(
     `[deep-research] OpenAlex curation: ${summary.total} sources (${summary.bons} bons, ${summary.acceptables} acceptables, ${summary.faibles} faibles), score moyen: ${summary.avgScore}`,
   );
 
+  // Traçabilité provenance (sidecar Feynman) : tout ce qui a été trouvé et
+  // tout ce qui a été écarté, avec la raison exacte de l'écart.
+  const curatedIds = new Set(curated.map((w) => w.id));
+  const consulted: ProvenanceSource[] = allRawWorks.map((w) => ({
+    id: w.id,
+    label: w.title || w.display_name || w.id,
+    doi: w.doi,
+    url: w.doi || w.open_access?.oa_url,
+  }));
+  const rejected: ProvenanceSource[] = allRawWorks
+    .filter((w) => !curatedIds.has(w.id))
+    .map((w) => {
+      let reason: string;
+      if (w.is_retracted) {
+        reason = "source rétractée";
+      } else {
+        const { score } = computeCurationScore(openAlexWorkToFormatted(w));
+        reason =
+          score < CURATION_THRESHOLD_ACCEPTABLE
+            ? `score de curation ${score} < seuil ${CURATION_THRESHOLD_ACCEPTABLE}`
+            : `au-delà du plafond de 15 sources retenues`;
+      }
+      return {
+        id: w.id,
+        label: w.title || w.display_name || w.id,
+        doi: w.doi,
+        url: w.doi || w.open_access?.oa_url,
+        reason,
+      };
+    });
+
   const failureDetected = errors.length > 0;
   const budgetLikeError = errors.some((e) => /429|rate.?limit|budget/i.test(e));
 
@@ -432,6 +480,8 @@ async function searchOpenAlexWorks(
     failureDetected,
     budgetLikeError,
     errorMessages: errors.join(" | ").slice(0, 500),
+    consulted,
+    rejected,
   };
 }
 
@@ -668,6 +718,7 @@ async function generateWebReport(
 6. Chaque section doit être aussi longue que nécessaire pour répondre en profondeur
 7. Utilise des listes à puces quand c'est pertinent
 8. Rédige en français académique
+9. Vocabulaire d'honnêteté épistémique : n'écris « vérifié » ou « confirmé » que pour un fait directement étayé par une source citée [n] ; une extrapolation ou une interprétation doit être marquée « inféré » ou « non vérifié »
 </Règles>
 
 <Citation Rules>
@@ -737,6 +788,7 @@ async function generateAcademicReport(
 8. Rédige en français académique
 9. Signale explicitement les convergences et divergences entre auteurs
 10. Identifie les lacunes dans la littérature (research gaps)
+11. Vocabulaire d'honnêteté épistémique : n'écris « vérifié » ou « confirmé » que pour un fait directement étayé par une source citée [n] ; une extrapolation ou une interprétation doit être marquée « inféré » ou « non vérifié »
 </Règles>
 
 <Citation Rules>
@@ -785,6 +837,11 @@ export async function runDeepResearch(
 ): Promise<DeepResearchResult> {
   const { prompt, context, providerConfig } = input;
   const sourceMode = input.sourceMode;
+  const runStart = Date.now();
+  const slug = deriveSlug(prompt);
+  const providerTrace = providerConfig
+    ? `${providerConfig.provider}${providerConfig.model ? `/${providerConfig.model}` : ""}`
+    : undefined;
 
   // ── Step 1: Research Brief ──
   const researchBrief = await generateResearchBrief(
@@ -806,6 +863,25 @@ export async function runDeepResearch(
       const noSourceMsg = fallback
         ? `Aucune source académique trouvée, y compris via le repli automatique CrossRef + HAL (${(fallback as { reason?: string }).reason}). Essayez de reformuler votre question, ou utilisez le mode Web pour élargir la recherche.`
         : "Aucune source académique pertinente trouvée via OpenAlex. Essayez de reformuler votre question en termes plus spécifiques, ou utilisez le mode Web pour élargir la recherche.";
+      // Provenance BLOCKED (règle Feynman : « never end with chat-only
+      // output ») — un run sans source laisse quand même une trace auditable.
+      await writeResearchProvenance({
+        topic: prompt,
+        slug,
+        jobId: input.jobId,
+        sourceMode: "academic",
+        provider: providerTrace,
+        rounds: subQueries.length,
+        status: "BLOCKED",
+        sourcesConsulted: status.consulted,
+        sourcesRejected: status.rejected,
+        meta: {
+          reason: "aucune source curée après repli",
+          queries: subQueries.map((q) => q.query),
+          fallback,
+          durationMs: Date.now() - runStart,
+        },
+      });
       return {
         content: noSourceMsg,
         mode: "deep-research",
@@ -858,6 +934,38 @@ export async function runDeepResearch(
       finalReport = notice + finalReport;
     }
 
+    // ── Stage vérificateur (Feynman) : le rédacteur ne s'auto-vérifie jamais ──
+    // L'audit contrôle l'ancrage inline↔liste, la résolution des DOI/arXiv/URL
+    // et la cohérence des titres, sur le texte exactement livré.
+    const verification: CitationAudit = await auditReportCitations(finalReport);
+    console.warn(`[deep-research] Audit citations : ${verification.summary}`);
+
+    // ── Provenance persistée (sidecar Feynman — trace auditable du run) ──
+    const provenance = await writeResearchProvenance({
+      topic: prompt,
+      slug,
+      jobId: input.jobId,
+      sourceMode: "academic",
+      provider: providerTrace,
+      rounds: subQueries.length,
+      status: verification.status,
+      sourcesConsulted: fallback
+        ? [...status.consulted, ...curatedWorks.map((w) => ({ id: w.id, label: `${w.authors} (${w.year}). ${w.title}`, doi: w.doi || undefined, url: w.doi || w.openAccessUrl || undefined }))]
+        : status.consulted,
+      sourcesAccepted: academicSources.filter((s) => s.url),
+      sourcesRejected: status.rejected,
+      verification: verification as unknown as Record<string, unknown>,
+      meta: {
+        curation: summary,
+        fallback,
+        sourcesGuarantee: mechanism,
+        durationMs: Date.now() - runStart,
+      },
+    });
+    if (!provenance.ok) {
+      console.warn("[deep-research] Provenance non persistée :", provenance.error);
+    }
+
     return {
       content: finalReport,
       mode: "deep-research",
@@ -871,6 +979,9 @@ export async function runDeepResearch(
         avgCurationScore: summary.avgScore,
         fallback,
         sourcesGuarantee: mechanism,
+        verification,
+        provenanceId: provenance.id ?? null,
+        slug,
       },
     };
   }
@@ -882,6 +993,21 @@ export async function runDeepResearch(
   ]);
 
   if (searchResults.length === 0 && corePapers.length === 0) {
+    // Provenance BLOCKED — même un run web sans résultat laisse une trace
+    await writeResearchProvenance({
+      topic: prompt,
+      slug,
+      jobId: input.jobId,
+      sourceMode: "web",
+      provider: providerTrace,
+      rounds: subQueries.length,
+      status: "BLOCKED",
+      meta: {
+        reason: "aucun résultat web ni CORE",
+        queries: subQueries.map((q) => q.query),
+        durationMs: Date.now() - runStart,
+      },
+    });
     return {
       content:
         "Aucun résultat de recherche trouvé. Veuillez reformuler votre question ou essayer un autre sujet.",
@@ -938,6 +1064,55 @@ export async function runDeepResearch(
   );
   finalReport = guaranteedReport;
 
+  // ── Stage vérificateur (Feynman) : audit des citations du rapport livré ──
+  const verification: CitationAudit = await auditReportCitations(finalReport);
+  console.warn(`[deep-research] Audit citations : ${verification.summary}`);
+
+  // ── Provenance persistée (sidecar Feynman) ──
+  // Consultées = tous les résultats web + papiers CORE trouvés ; rejetées =
+  // les extraits web jamais lus (au-delà des pages retenues).
+  const rejectedWebSources: ProvenanceSource[] = searchResults
+    .filter((s) => !realSources.some((r) => r.url === s.url))
+    .map((s) => ({
+      id: s.url,
+      label: s.name || s.host_name || s.url,
+      url: s.url,
+      reason: "extrait de recherche non retenu dans les sources listées",
+    }));
+  const provenance = await writeResearchProvenance({
+    topic: prompt,
+    slug,
+    jobId: input.jobId,
+    sourceMode: "web",
+    provider: providerTrace,
+    rounds: subQueries.length,
+    status: verification.status,
+    sourcesConsulted: [
+      ...searchResults.map((s) => ({
+        id: s.url,
+        label: s.name || s.host_name || s.url,
+        url: s.url,
+      })),
+      ...corePapers.map((w) => ({
+        id: `core-${w.id}`,
+        label: `${w.authors.map((a) => a.name).join(", ")} (${w.yearPublished || "s.d."}). ${w.title}`,
+        doi: w.doi,
+      })),
+    ],
+    sourcesAccepted: realSources.filter((s) => s.url),
+    sourcesRejected: rejectedWebSources,
+    verification: verification as unknown as Record<string, unknown>,
+    meta: {
+      pagesRead: pages.length,
+      corePapers: corePapers.length,
+      sourcesGuarantee: mechanism,
+      durationMs: Date.now() - runStart,
+    },
+  });
+  if (!provenance.ok) {
+    console.warn("[deep-research] Provenance non persistée :", provenance.error);
+  }
+
   return {
     content: finalReport,
     mode: "deep-research",
@@ -949,6 +1124,9 @@ export async function runDeepResearch(
       corePapersCount: corePapers.length,
       pagesRead: pages.length,
       sourcesGuarantee: mechanism,
+      verification,
+      provenanceId: provenance.id ?? null,
+      slug,
     },
   };
 }

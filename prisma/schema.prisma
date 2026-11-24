@@ -614,3 +614,34 @@ model SavedSearchResult {
   @@unique([savedSearchId, externalId])
   @@index([savedSearchId])
 }
+
+// ═════════════════════════════════════
+// PROVENANCE DE RECHERCHE
+// (inspiration : agent de recherche Feynman, MIT — sidecar .provenance.md)
+// ═════════════════════════════════════
+// Chaque exécution de deep-research laisse une trace auditable :
+// sources consultées vs acceptées vs rejetées (avec raison), statut de
+// vérification honnête (PASS / PASS_WITH_NOTES / BLOCKED) et détail des
+// contrôles effectués — règle d'intégrité : si un artefact dit
+// « verified », il enregistre QUOI a été vérifié et COMMENT.
+// Les payloads JSON suivent le patron JSON-dans-String du dépôt
+// (cf. Job.result).
+model ResearchProvenance {
+  id               String   @id @default(cuid())
+  slug             String?  // slug court dérivé du sujet (≤5 mots) — groupe les artefacts d'un run
+  jobId            String?  // job de la file persistante si exécuté par le worker
+  topic            String   // question de recherche (prompt utilisateur)
+  sourceMode       String   // "web" | "academic"
+  provider         String?  // fournisseur IA (traçabilité du modèle)
+  rounds           Int      @default(0) // tours de recherche (sous-requêtes)
+  status           String   // PASS | PASS_WITH_NOTES | BLOCKED
+  sourcesConsulted String   @default("[]") // JSON — candidates trouvées par la recherche
+  sourcesAccepted  String   @default("[]") // JSON — retenues et citées dans le rapport
+  sourcesRejected  String   @default("[]") // JSON — écartées, avec raison
+  verification     String   @default("{}") // JSON — audit des citations (stage vérificateur)
+  meta             String   @default("{}") // JSON — curation, repli, mécanismes Sources, durées
+  createdAt        DateTime @default(now())
+
+  @@index([status])
+  @@index([createdAt])
+}

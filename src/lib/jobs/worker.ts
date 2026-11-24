@@ -44,7 +44,7 @@ const HANDLERS: Record<string, JobHandler> = {
   noop: async (payload) => ({ ok: true, echo: payload }),
 
   // Recherche approfondie longue — exécutable hors requête HTTP
-  "deep-research": async (payload) => {
+  "deep-research": async (payload, job) => {
     const prompt = String(payload.prompt ?? "");
     if (prompt.length < 10) throw new Error("prompt manquant (min 10 caractères)");
     const result = await runDeepResearch({
@@ -53,6 +53,8 @@ const HANDLERS: Record<string, JobHandler> = {
       sourceMode: payload.sourceMode === "academic" ? "academic" : "web",
       // Worker sans requête HTTP : configuration IA par défaut de l'instance
       providerConfig: undefined,
+      // Traçabilité : la provenance persistée référence le job de la file
+      jobId: job.id,
     });
     return result;
   },

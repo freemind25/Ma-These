@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 
 import { NextRequest, NextResponse } from "next/server";
+import { withHostRateLimitUrl } from "@/lib/scholarly/pacer";
 import { lookupDataciteByDoi, searchDataciteByTitle } from "@/lib/scholarly/datacite";
 import { getOpenAccessStatus } from "@/lib/scholarly/unpaywall";
 import { searchBnf } from "@/lib/scholarly/bnf";
@@ -254,10 +255,14 @@ async function checkSemanticScholar(citation: ParsedCitation): Promise<RegistryR
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": "MaThese/1.0" },
-    });
+    // Pacing par hôte (v1.11.0) : le pool partagé Semantic Scholar renvoie des
+    // 429 en rafale — les départs sont espacés via la porte séquentielle.
+    const res = await withHostRateLimitUrl(url, () =>
+      fetch(url, {
+        signal: controller.signal,
+        headers: { "User-Agent": "MaThese/1.0" },
+      })
+    );
     clearTimeout(timeout);
 
     if (!res.ok) return { registry: "Semantic Scholar", found: false, error: `HTTP ${res.status}`, latencyMs: Date.now() - start };

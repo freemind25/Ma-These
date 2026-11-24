@@ -1,7 +1,12 @@
 // ═══════════════════════════════════════════════════════════════
-// Ma Thèse — Client HTTP commun aux registres académiques (v1.10.16)
+// Ma Thèse — Client HTTP commun aux registres académiques (v1.11.0)
 // Serveur uniquement — jamais importer côté client.
+// v1.11.0 : pacing outbound systématique — chaque requête passe par la
+// porte séquentielle par hôte (scholarly/pacer.ts, pattern Feynman) pour
+// éviter les 429 quand plusieurs registres sont interrogés en parallèle.
 // ═══════════════════════════════════════════════════════════════
+
+import { withHostRateLimitUrl } from "./pacer";
 
 /** UA de l'application — identifie Ma Thèse auprès des registres (polite pool) */
 export const SCHOLARLY_UA = "MaThese/1.10 (mailto:contact@mathese.app)";
@@ -20,13 +25,18 @@ export async function scholarlyJsonFetch<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": SCHOLARLY_UA,
-        Accept: accept,
-      },
-    });
+    // Pacing par hôte : espace les DÉMARRAGES (cf. pacer.ts) — le timeout
+    // couvre l'ensemble attente + requête, d'où un délai légèrement majoré
+    // en cas de burst ; c'est voulu (mieux vaut attendre qu'un 429).
+    const res = await withHostRateLimitUrl(url, () =>
+      fetch(url, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent": SCHOLARLY_UA,
+          Accept: accept,
+        },
+      })
+    );
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -47,13 +57,15 @@ export async function scholarlyTextFetch(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": SCHOLARLY_UA,
-        Accept: accept,
-      },
-    });
+    const res = await withHostRateLimitUrl(url, () =>
+      fetch(url, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent": SCHOLARLY_UA,
+          Accept: accept,
+        },
+      })
+    );
     if (!res.ok) return null;
     return await res.text();
   } catch {

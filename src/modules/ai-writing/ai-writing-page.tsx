@@ -38,6 +38,7 @@ import { useAppStore } from "@/lib/stores/app-store";
 import { useThesis } from "@/modules/editor/hooks/use-thesis";
 import type { KnowledgeStamp } from "@/lib/ai/knowledge-stamp";
 import { KnowledgeStampBlock } from "@/components/knowledge-stamp-block";
+import { ResearchVerificationBlock, type VerificationBlockData } from "@/components/research-verification-block";
 
 // ═══ Icon Map ═══
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -109,6 +110,12 @@ function AiWritingPanel() {
   const [prompt, setPrompt] = useState("");
   const [result, setResult] = useState<string>("");
   const [stamp, setStamp] = useState<KnowledgeStamp | null>(null);
+  // Stage vérificateur deep-research (audit citations + provenance, cf. Feynman)
+  const [researchMeta, setResearchMeta] = useState<{
+    verification?: VerificationBlockData;
+    slug?: string;
+    provenanceId?: string | null;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
@@ -133,6 +140,7 @@ function AiWritingPanel() {
       setStreamError(null);
       setResult("");
       setStamp(null);
+      setResearchMeta(null);
       try {
         const res = await fetch(activeMode.customEndpoint, {
           method: "POST",
@@ -149,6 +157,12 @@ function AiWritingPanel() {
         }
         const json = await res.json();
         setResult(json.data.content as string);
+        const steps = (json.data.steps ?? {}) as Record<string, unknown>;
+        setResearchMeta({
+          verification: steps.verification as VerificationBlockData | undefined,
+          slug: typeof steps.slug === "string" ? steps.slug : undefined,
+          provenanceId: typeof steps.provenanceId === "string" ? steps.provenanceId : null,
+        });
       } catch (error) {
         setStreamError(error instanceof Error ? error.message : "Erreur de génération");
       } finally {
@@ -431,6 +445,16 @@ function AiWritingPanel() {
               {!isStreaming && result && stamp && (
                 <div className="mt-3">
                   <KnowledgeStampBlock stamp={stamp} />
+                </div>
+              )}
+
+              {!isStreaming && result && researchMeta?.verification && (
+                <div className="mt-3">
+                  <ResearchVerificationBlock
+                    verification={researchMeta.verification}
+                    slug={researchMeta.slug}
+                    provenanceId={researchMeta.provenanceId}
+                  />
                 </div>
               )}
             </CardContent>
