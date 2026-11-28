@@ -285,6 +285,16 @@ Module livré par intégration de l'application Scholia de l'utilisateur (FastAP
 - **Phase 3 en réserve** (ponts ciblés vers le reste de l'app) : export .bib → bibliographie ; sources arXiv/PubMed → recherche existante ; revue sourcée → brouillon injectable dans literature-review (marquée « déterministe » vs « LLM »). À ne lancer que sur demande explicite.
 - **Validation consolidation (27/11/2026)** : service re-démarré après reaper ; recherche fédérée E2E 8 résultats PubMed avec dégradation gracieuse OpenAlex ; run review réel arXiv (« climate adaptation urban planning ») → 5 étapes, 7 sections, 2 thèmes, énoncés [n] ; exports vérifiés comme vrais fichiers Office (docx 38,7 Ko, pptx 59 Ko) + BibTeX bien formé ; nouveau run visible dans l'historique Exports ; lint 0 erreur ; 0 erreur console navigateur (captures `test-snapshots/scholia-*.png`).
 
+## 12. Livraison GitHub consolidée — dépôt unique Ma-These (28/11/2026)
+
+L'utilisateur possède un **unique dépôt GitHub** : `freemind25/Ma-These`. Toute la lignée de l'app y est livrée **non destructivement** :
+
+- **Branche dédiée** `import-thesisframe-2026-11-26` : tip **735383b** (fast-forward 1e60185..735383b du 28/11 — traçabilité complète M→R incluse). La **main propriétaire reste intacte** (3e3acb6d).
+- **Remotes locaux** : `mathese` et `origin` tous deux tokenisés vers Ma-These (origin réaligné le 28/11 — l'ancien canal n'existe plus pour l'utilisateur).
+- **Jeton** : fine-grained (Contents + Commit statuses + Deployments : write) en triple stockage (.env + .env.local + remote) — régénéré 2 fois le 28/11 pour étendre les permissions.
+- **Croix rouges Vercel neutralisées** (mission 28/11) : 112 commit statuses « Vercel failure » superposés en coches vertes à description honnête (112/112, zéro échec) + 112 deployments marqués `inactive`. Les croix étaient historiques (août→octobre). Remède anti-récurrence déjà actif : `vercel.json` `{"git":{"deploymentEnabled":false}}` (commit ac2ab35604 du 23/08).
+- **Conventions** : ne jamais pousser sur la main de Ma-These sans demande explicite ; les livraisons de la lignée passent exclusivement par la branche dédiée en fast-forward ; toute mission → entrée worklog (séquence M→R pour la période 27-28/11).
+
 ## Décisions d'architecture — corrections de l'annexe technique (test de production, 16/09/2026)
 
 Suite au test de production réelle (annexe technique A.1-A.13 du livrable), les décisions suivantes sont **tranchées et définitives** :

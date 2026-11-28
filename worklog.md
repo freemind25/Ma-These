@@ -3978,3 +3978,36 @@ Work Log:
 
 Stage Summary:
 - Neutralisation TOTALE des croix rouges Vercel sur Ma-These : 112 commit statuses neutralisés (P) + 112 deployments inactivés (Q), vérifiés par API sur échantillons. Dépôt propre et verrouillé contre les nouvelles croix. Mission « croix rouges Production/Preview » close intégralement.
+
+---
+Task ID: CONSOL-APP-20261128-R
+Agent: orchestrateur
+
+Task: Consolidation de l'application (« commencez la consolidation de l'application ») — état des lieux, livraison du delta git, validations, documentation.
+
+Work Log:
+- SERVICES : Scholia relancé (tombé par le reaper → health 200, 13 modes) ; Next.js up (HTTP 200) ; passerelle 81 fonctionnelle ; auto-guérison scholia-ensure confirmée comme filet.
+- GIT : delta mesuré = 4 commits de rotation locaux depuis la branche d'import (traçabilité consolidation Scholia M + saga GitHub N/O/P/Q + CONTEXT §11) ; divergence arrière 0 → push fast-forward mathese main:import-thesisframe-2026-11-26 réussi (1e60185..735383b) — la lignée complète ET la traçabilité récente sont désormais sur Ma-These.
+- REMOTES : origin réaligné sur Ma-These (tokenisé) — cohérent avec le fait que l'utilisateur n'a qu'un dépôt ; mathese tokenisé à jour (jeton finegrain-mathese-2, Commit statuses+Deployments+Contents write).
+- VALIDATION NAVIGATEUR (origin :81) : app rendue (« Ma Thèse — Assistant de thèse »), module Atelier Scholia accessible depuis le menu, recherche fédérée « systematic literature review » → 18 résultats rendus ; requête franco-acronymique « méthodologie SLR » → 0 résultat (comportement attendu du moteur déterministe, requête non traduite) ; 0 erreur console ; footer « Ma Thèse v1.10.23 ».
+- LINT : 0 erreur.
+
+Stage Summary:
+- Consolidation applicative complète : services vivants (avec filet d'auto-guérison), lint propre, golden path validé navigateur (18 résultats), delta git livré en fast-forward non destructif vers Ma-These (traçabilité incluse), remotes alignés sur l'unique dépôt de l'utilisateur. Documentation : worklog M→R + CONTEXT §11 + § livraison.
+
+---
+Task ID: ANALYSE-DAS-20261128-S
+Agent: orchestrateur
+
+Task: Analyse du projet externe DAS demandé par l'utilisateur (https://zhikaixu24.github.io/projects/DAS/) pour éventuelle intégration dans Ma Thèse.
+
+Work Log:
+- Page rendue via agent-browser : DAS = « Deep Academic Survey » (Zhikai Xu et al., Zhejiang University + SJTU, arXiv 2608.18034) — premier framework agentic stateful générant des surveys publication-oriented en <1h. Liens : code github.com/ZhikaiXu24/DAS, data HF ZhikaiXu24/DAS-2M.
+- DÉCOUVERTE DÉTERMINANTE : le CŒUR GÉNÉRATEUR N'EST PAS PUBLIÉ — dossier DAS/ = placeholder (« To be released »), dernière MAJ dépôt 2026-08-20 (3-4 mois sans release du cœur). Publié : DAS-Bench (30 sujets × 4 familles BSC/TSQ/HDQ/MAR × 4 dimensions = 16 critères, judges OpenAI-compatibles + PDF-Extract-Kit), DAS-2M (~2M métadonnées papiers sur HF), 220 surveys d'exemple (examples/). Python, Apache 2.0, 73 étoiles.
+- Benchmark évalue les concurrents : Codex, GPT DR, Gemini DR, RAG, AutoSurvey (24'12), SurveyForge (25'07), LiRA (26'02), InteractiveSurvey (25'03). DAS meilleur partout (4.34 vs 4.03) ; préféré par experts aveugles 27/30 vs Naive RAG.
+- PATTERNS méthodologiques de valeur pour notre literature-review : taxonomie racinée candidate-grounded (nœud = portée sémantique + rôle structurel + objectif d'écriture) ; routage INVERSE papier→section ; planification hiérarchique claims→citations avant rédaction ; reviewer à boucle scoped avec actions discrètes (ACCEPT / DIRECT_EDIT / REPLAN_PARAGRAPH / REPLAN_SECTION) ne réactivant que les états affectés ; séparation analyse papiers réutilisable vs construction manuscrit.
+- NON-intégrable en l'état : générateur privé ; DAS-Eval orienté benchmarking de systèmes (pas pour doctorants) ; DAS-2M redondant avec OpenAlex/Scholia déjà intégré et volumineux ; 220 surveys = corpus de référence.
+- Recommandation soumise : (1) ingestion des patterns DAS dans knowledge-core (comme SPAR-4-SLR) pour nourrir l'évolution du module literature-review ; (2) surveillance du dépôt pour la release du générateur, évaluation à ce moment-là ; (3) ne rien intégrer de fonctionnel aujourd'hui.
+
+Stage Summary:
+- DAS analysé à fond : projet remarquable MAIS non intégrable en tant que fonctionnalité (cœur privé). Valeur réelle = patterns méthodologiques pour faire évoluer notre revue de littérature. 3 options soumises à l'utilisateur.
