@@ -289,7 +289,7 @@ Module livré par intégration de l'application Scholia de l'utilisateur (FastAP
 
 L'utilisateur possède un **unique dépôt GitHub** : `freemind25/Ma-These`. Toute la lignée de l'app y est livrée **non destructivement** :
 
-- **Branche dédiée** `import-thesisframe-2026-11-26` : tip **735383b** (fast-forward 1e60185..735383b du 28/11 — traçabilité complète M→R incluse). La **main propriétaire reste intacte** (3e3acb6d).
+- **Branche dédiée** `import-thesisframe-2026-11-26` : tip **bfce610** (fast-forward 735383b..bfce610 du 28/11 — livraison DAS T incluse ; partie sandbox réécrite reconstruite sans perte de contenu, voir worklog U). La **main propriétaire reste intacte** (3e3acb6d).
 - **Remotes locaux** : `mathese` et `origin` tous deux tokenisés vers Ma-These (origin réaligné le 28/11 — l'ancien canal n'existe plus pour l'utilisateur).
 - **Jeton** : fine-grained (Contents + Commit statuses + Deployments : write) en triple stockage (.env + .env.local + remote) — régénéré 2 fois le 28/11 pour étendre les permissions.
 - **Croix rouges Vercel neutralisées** (mission 28/11) : 112 commit statuses « Vercel failure » superposés en coches vertes à description honnête (112/112, zéro échec) + 112 deployments marqués `inactive`. Les croix étaient historiques (août→octobre). Remède anti-récurrence déjà actif : `vercel.json` `{"git":{"deploymentEnabled":false}}` (commit ac2ab35604 du 23/08).

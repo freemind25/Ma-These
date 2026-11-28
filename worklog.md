@@ -4029,3 +4029,20 @@ Work Log:
 
 Stage Summary:
 - Les 3 recommandations DAS exécutées : patterns ingérés dans le noyau (version 2026-11-28, budget sain, propagation modes vérifiée), veille quotidienne du dépôt active (job 553631, méthode raw/HTML anti-rate-limit, ligne de base 4 marqueurs), aucune intégration fonctionnelle (générateur toujours non publié). Reste conditionnel : évaluation d'intégration au jour de la release du générateur DAS.
+
+---
+Task ID: LIVRAISON-DAS-20261128-U
+Agent: orchestrateur
+
+Task: Livraison du delta T vers Ma-These avec le jeton fourni (« voila » + finegrain-mathese-2.txt) — push fast-forward non destructif.
+
+Work Log:
+- ÉTAT DES LIEUX : jetons du triple stockage et remote mathese EFFACÉS par l'environnement depuis R (.env réduit à DATABASE_URL, .env.local inexistant, origin réaffiché nu vers ThesisFrame.git) — comportement reset connu.
+- LIGNÉE DIVERGENTE DÉTECTÉE : le tip distant import-thesisframe-2026-11-26 (735383b) n'existait plus localement — la sandbox a réécrit les commits post-R (654cca2, message UUID, arbre = 735383b + 43 l. traçabilité S). Push direct de main → non fast-forward refusé automatiquement (convention respectée).
+- RECONSTRUCTION (plumbing git, zéro perte de contenu) : fetch anonyme du tip distant (protocole git, hors quota REST) ; cherry-pick classique écarté (conflits attendus, patch recouvrant) ; chaîne reconstruite par commit-tree : df1570a (parent 735383b, arbre exact de 654cca2) → bfce610 (arbre exact de a402439 = delta T). Vérifications : git diff bfce610 a402439 vide (arbres identiques) ; merge-base --is-ancestor 735383b bfce610 → FF_OK.
+- PUSH RÉUSSI : `735383b..bfce610 main -> import-thesisframe-2026-11-26` — tip distant vérifié par ls-remote = bfce610. MAIN DE MA-THÈSE INTACTE (3e3acb6d avant/après). Une seule commande pour stockage+remotes+push (leçon incident K).
+- JETON : 93 car, installé en triple (.env + .env.local + remote mathese origin réalignés tokenisés vers Ma-These) ; fichier upload/finegrain-mathese-2.txt supprimé (protocole). NB : /user API sans réponse exploitable (scope fine-grained) — la preuve d'autorité est le push lui-même (Contents:write).
+- LIGNÉE LOCALE RÉALIGNÉE : main = bfce610 (contenu inchangé, SHAs normalisés avec le distant) ; branche temporaire deliver-das supprimée.
+
+Stage Summary:
+- Delta T livré sur Ma-These en fast-forward (735383b..bfce610) avec reconstruction de la partie sandbox ; main propriétaire intacte ; jeton réinstallé en triple stockage ; fichier en clair purgé. Restes : delta de cette trace (U) à pousser à la prochaine livraison ; surveillance DAS active (job 553631).
