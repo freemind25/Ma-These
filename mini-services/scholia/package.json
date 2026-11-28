@@ -1,0 +1,10 @@
+{
+  "name": "scholia-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Atelier de recherche académique déterministe (FastAPI/uvicorn) intégré à Ma Thèse — port 3005",
+  "scripts": {
+    "dev": "SCHOLIA_RUNS_DIR=/home/z/my-project/db/scholia/runs SCHOLIA_DOCS_DIR=/home/z/my-project/db/scholia/documents python3 -m uvicorn app.main:app --host 127.0.0.1 --port 3020 --reload",
+    "start": "SCHOLIA_RUNS_DIR=/home/z/my-project/db/scholia/runs SCHOLIA_DOCS_DIR=/home/z/my-project/db/scholia/documents python3 -m uvicorn app.main:app --host 127.0.0.1 --port 3020"
+  }
+}

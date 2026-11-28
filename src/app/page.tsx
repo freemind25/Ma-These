@@ -54,6 +54,7 @@ import { ApinexPage } from "@/modules/apinex/apinex-page";
 import { ExperimentationsPage } from "@/modules/experimentations/experimentations-page";
 import { VeilleAcademiquePage } from "@/modules/veille-academique/veille-academique-page";
 import { SoutenancePage } from "@/modules/soutenance/soutenance-page";
+import { AtelierScholiaPage } from "@/modules/atelier-scholia/atelier-scholia-page";
 import {
   SidebarProvider,
   SidebarInset,
@@ -157,6 +158,8 @@ function CurrentView() {
       return <VeilleAcademiquePage />;
     case "soutenance":
       return <SoutenancePage />;
+    case "atelier-scholia":
+      return <AtelierScholiaPage />;
     default:
       return <DashboardPage />;
   }

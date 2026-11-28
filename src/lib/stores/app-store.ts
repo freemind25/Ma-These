@@ -52,6 +52,7 @@ export type ViewId =
   | "experimentations"
   | "veille-academique"
   | "soutenance"
+  | "atelier-scholia"
   | "brouillon-chapitre";
 
 export type NavCategory =
@@ -259,6 +260,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     label: "Veille académique",
     icon: "Binoculars",
     description: "Suivez vos recherches HAL et arXiv, soyez alerté des nouveaux résultats",
+    category: "recherche",
+  },
+  {
+    id: "atelier-scholia",
+    label: "Atelier Scholia",
+    icon: "Library",
+    description: "Atelier déterministe : recherche fédérée (OpenAlex, arXiv, PubMed), revue sourcée [n], lecture de PDF et exports",
+    badge: "Déterministe",
     category: "recherche",
   },
   {

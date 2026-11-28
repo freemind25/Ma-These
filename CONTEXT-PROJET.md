@@ -274,6 +274,17 @@ Re-test T1 à prévoir : vérifier que la section Analyse du directeur cite le c
 | B7 | **UX latence deep-research** — ~2 min perçu comme cassure. Progress indicator + optimiser nb sous-requêtes (économie crédits $1/jour) | moyenne | Échéance : v1.10.0 |
 | B8 | **Section Références manquante** dans la réponse 🎓 — prompt mode académique doit exiger ### Références avec [n] Auteur (Année). Titre. Venue. DOI | basse | Échéance : v1.10.0 |
 
+## 11. Atelier Scholia — module déterministe intégré (v1.10.0, 27/11/2026)
+
+Module livré par intégration de l'application Scholia de l'utilisateur (FastAPI/uvicorn, ~5 700 l. Python, zéro LLM) : complément méthodologique de Ma Thèse, pas un doublon — tout énoncé y est **calculé sur le corpus ou cité verbatim** avec référence `[n]` et preuve en annexe, là où le reste de l'app est assisté par LLM.
+
+- **Service** : `mini-services/scholia/` (uvicorn, port **3020**, démarrage `bun run start`) ; données persistées dans `db/scholia/{runs,documents}` via `SCHOLIA_RUNS_DIR` / `SCHOLIA_DOCS_DIR`. Moteur inchangé sauf 2 corrections de bugs documentées (worklog L).
+- **Accès** : passerelle :81 → `/api/...?XTransformPort=3020` ; **auto-guérison** : route `/api/scholia-ensure` relance le service si tué, l'UI (`schFetch`) réessaie après relance et sur 502/503/504. La sandbox tue périodiquement les processus détachés : ce mécanisme est la contre-mesure officielle.
+- **UI native** : `src/modules/atelier-scholia/` (1 247 l., shadcn/ui) — 4 onglets : Recherche fédérée (OpenAlex + arXiv + PubMed, dédup + classement TF-IDF) · Revue sourcée `[n]` (gabarits calculés, k-means, figures SVG) · Espace PDF (upload → structure → verbatim par page → Q&A lexicale) · Exports (.docx, .pptx, .bib, .ris, .md, .csv). Enregistré comme `atelier-scholia` dans NAVIGATION_ITEMS (catégorie recherche, badge « Déterministe », icône Library).
+- **Limites assumées** : OpenAlex anonyme peut répondre 429 (quota) → repli arXiv/PubMed automatique, message gracieux ; arXiv/PubMed polis sans clé ; aucune clé API requise pour ce module.
+- **Phase 3 en réserve** (ponts ciblés vers le reste de l'app) : export .bib → bibliographie ; sources arXiv/PubMed → recherche existante ; revue sourcée → brouillon injectable dans literature-review (marquée « déterministe » vs « LLM »). À ne lancer que sur demande explicite.
+- **Validation consolidation (27/11/2026)** : service re-démarré après reaper ; recherche fédérée E2E 8 résultats PubMed avec dégradation gracieuse OpenAlex ; run review réel arXiv (« climate adaptation urban planning ») → 5 étapes, 7 sections, 2 thèmes, énoncés [n] ; exports vérifiés comme vrais fichiers Office (docx 38,7 Ko, pptx 59 Ko) + BibTeX bien formé ; nouveau run visible dans l'historique Exports ; lint 0 erreur ; 0 erreur console navigateur (captures `test-snapshots/scholia-*.png`).
+
 ## Décisions d'architecture — corrections de l'annexe technique (test de production, 16/09/2026)
 
 Suite au test de production réelle (annexe technique A.1-A.13 du livrable), les décisions suivantes sont **tranchées et définitives** :

@@ -3825,3 +3825,110 @@ Work Log:
 
 Stage Summary:
 - Livraison principale GitHub TERMINÉE : tout l'historique committé est en ligne. Suite mineure en attente d'un jeton (delta de travail courant). Incident .env documenté avec contre-mesures.
+
+---
+Task ID: PUSH-R2-20261126-I
+Agent: orchestrateur
+
+Task: Reprise (« continue ») — vérification de l'état ingestion et achèvement des restes du chantier.
+
+Work Log:
+- Ingestion v1.9.6 CONFIRMÉE terminée et validée : KNOWLEDGE_CORE_VERSION=2026-11-26, blocs présents, historique CONTEXT-PROJET v1.9.6 avec GO propriétaire, budget recalibré (26 000 tok, test 7/7), lint 0 erreur, poussée vers ThesisFrame (livraison principale).
+- Nettoyage plan étape 6 déjà effectué (archive-extrait absent ; archive.zip conservé).
+- Serveur : up, HTTP 200, dev.log sans erreur (ligne prisma:query = SQL opérationnel normal).
+- API quota-status : structure {services:[…]} — github anonymous QUOTA ÉPUISÉ (60/60, reset 48 min) car .env réinitialisé sans jeton ; openalex quota quotidien épuisé → repli automatique CrossRef opérationnel. Dégradation gracieuse conforme.
+- .env actuel : DATABASE_URL seul — OPENALEX_API_KEY et GITHUB_REPO_TOKEN perdus au reset ; candidat de réinstallation : upload/Z-ai-clé.txt (format à confirmer).
+- Git : 0 fichier modifié (auto-committer a committé le delta) ; HEAD=1e60185 en avance sur bfc2d71 poussé — prochain push dès qu'un jeton ThesisFrame est fourni.
+- Question dépôt (options A/B/C du message précédent) toujours en attente de choix du propriétaire ; statu quo A actif par défaut.
+
+Stage Summary:
+- Chantier v1.9.6 clos et livré ; état post-push sain ; seuls restes : delta local à pousser (jeton requis) + décision dépôt A/B/C + réinstallation des clés API dans .env (source candidate Z-ai-clé.txt).
+
+---
+Task ID: OPT-B-20261126-J
+Agent: orchestrateur
+
+Task: Exécuter l'option B approuvée (livraison non destructive de notre lignée vers Ma-These, branche dédiée import-thesisframe-2026-11-26).
+
+Work Log:
+- Clé revalidée : fine-grained sha 30874eb470 (identique au premier PAT), login freemind25, Ma-These présent (ls-remote OK, tip main 3e3acb6d) mais PUSH REFUSÉ 403 « Permission denied » — le jeton n'a pas la permission Contents:Read-and-write sur Ma-These (le champ permissions de /repos reflète le propriétaire, pas le jeton).
+- Installation triple effectuée avant tentative : .env + .env.local (vérifié ignoré par git) + remote dédié `mathese` (URL tokenisée, config locale). Clé en clair supprimée (protocole).
+- Aucun push destructif tenté (main de Ma-These intacte, tip 3e3acb6d enregistré).
+
+Stage Summary:
+- Option B prête à 100 % : il ne manque que la permission Contents:Read-and-write sur le jeton fine-grained (édition sur github.com/settings/personal-access-tokens, Update token SANS regenerate conserve la même valeur → le push partira sans re-transmission de clé).
+
+---
+Task ID: OPT-B-20261126-K
+Agent: orchestrateur
+
+Task: Exécuter le push final de l'option B avec le jeton régénéré (Contents:Write accordé par le propriétaire).
+
+Work Log:
+- Nouveau jeton validé : fine-grained sha f43045965a (régénéré par le propriétaire lors de l'ajout de Contents:Write), login freemind25, installé en triple (.env + .env.local + remote mathese) ; fichier en clair supprimé.
+- INCIDENT intermédiaire : le remote `mathese` créé à l'étape J avait été EFFACÉ par l'environnement entre deux commandes (le reset touche aussi .git/config, pas seulement .env) — recréé et push exécutés dans la même commande pour éviter tout reset intermédiaire.
+- PUSH RÉUSSI : `* [new branch] main -> import-thesisframe-2026-11-26` — l'intégralité de la lignée ThesisFrame (v1.9.6 ingestion incluse, ~46 Mo d'historique) est sur Ma-These en branche dédiée. GitHub suggère le PR: https://github.com/freemind25/Ma-These/pull/new/import-thesisframe-2026-11-26
+- MAIN DE MA-THÈSE INTACTE (tip 3e3acb6d vérifié avant/après) — livraison strictement non destructive.
+- Tags locaux NON poussés (risque de collision avec les tags existants de Ma-These — non-destructivité) ; disponible sur demande avec logique anti-collision.
+- Reste : delta ThesisFrame (bfc2d71..HEAD) toujours en attente d'un jeton avec scope ThesisFrame ; app sur GitHub en mode authentifié pour Ma-These uniquement.
+
+Stage Summary:
+- OPTION B TERMINÉE : coexistence propre des deux lignées sur Ma-These (main propriétaire + branche import signée). Réserve de jeton f43045965a vivante dans .env/.env.local.
+
+---
+Task ID: INTEG-SCHOLIA-20261127-L
+Agent: orchestrateur
+
+Task: Intégration de l'application Scholia (zip joint, 5 706 l. Python/FastAPI) dans Ma Thèse — phases 1+2 approuvées (« commencez l'intégration »).
+
+Work Log:
+- Analyse soumise puis approuvée : atelier académique déterministe sans LLM (recherche fédérée OpenAlex+arXiv+PubMed, revue sourcée [n] k-means TF-IDF, lecture PDF PyMuPDF + Q&A, exports python-docx/pptx/bib/ris).
+- PHASE 1 : code copié dans mini-services/scholia (port 3020, uvicorn --reload via package.json, données persistées db/scholia/{runs,documents} via SCHOLIA_*_DIR). Dépendances déjà présentes (Python 3.12.16). Passerelle :81 validée (XTransformPort=3020).
+- PHASE 2 : module « Atelier Scholia » (src/modules/atelier-scholia/, 4 onglets : Recherche fédérée / Revue sourcée / Espace PDF / Exports), enregistré dans app-store (ViewId + NAVIGATION_ITEMS, catégorie recherche, badge « Déterministe », icône Library) + page.tsx.
+- Auto-guérison : route /api/scholia-ensure (relance uvicorn si tué, validée {"status":"up"}) + wrapper schFetch (réessaie après relance, gère aussi 502/503/504). Cron keepalive créé (job 552062) mais limité à 3 déclenchements/jour par l'environnement.
+- BUGS CORRIGÉS dans le code reçu : (1) review.py : StatisticsError sur cluster thématique vide (mean([])) → clusters vides ignorés + garde d'index ; (2) main.py : list_runs ne renvoyait pas « artifacts » → ajouté au résumé (rétro-compatible) pour le panneau Exports.
+- E2E (Agent Browser via passerelle :81) : recherche fédérée rendue avec résultats PubMed : 8 + dégradation gracieuse « OpenAlex indisponible » (quota anonyme 429) ; run review complété, sections « Cadrage du corpus » + « Texte rédigé — énoncés sourcés [n] » rendues, charts SVG servis (200) ; upload res.pdf réel → analyse instantanée (2 pages · 984 mots · titre détecté) ; Q&A API : 5 extraits verbatim avec pages ; export md réel 200 (3 021 octets) ; persistance db/scholia prouvée ; mobile 390 px : sidebar drawer + module accessible ; footer sticky visible. Captures : upload/e2e-scholia-*.png.
+- Piège corrigé au passage : le helper d'URL concaténait ? avant XTransformPort sur des chemins déjà paramétrés (& désormais) ; le test navigateur doit passer par :81 (l'origin :3000 contourne la passerelle).
+- Lint 0 erreur. Note : serveurs Next et scholia tués périodiquement par l'environnement (reaper) — l'auto-guérison couvre scholia ; Next dépend de son cron keepalive existant.
+
+Stage Summary:
+- Scholia pleinement intégré à Ma Thèse : mini-service opérationnel + module UI natif 4 onglets + auto-guérison + 2 bugs du code source corrigés. Flux validés E2E (recherche, revue, PDF, Q&A, export). Restes optionnels : phase 3 (ponts bibliographie/recherche), thème rename E2E visuel.
+
+---
+Task ID: INTEG-SCHOLIA-20261127-M
+Agent: orchestrateur
+
+Task: Consolidation de l'intégration Scholia (« consolidez le travail effectué ») — revalidation complète post-redémarrage et traçabilité.
+
+Work Log:
+- État des lieux : Phase 1 + Phase 2 déjà en place (mini-services/scholia complet, module UI 1 247 l., auto-guérison) ; service uvicorn ARRÊTÉ par le reaper de la sandbox, dev server Next vivant (port 3000).
+- Service re-démarré (`bun run start`, port 3020, SCHOLIA_*_DIR vérifiés dans /proc/<pid>/environ) ; health 200 {ok:true, 13 modes, runs:1, documents:1}.
+- Persistance confirmée : 2 fichiers runs JSON sur disque (db/scholia/runs/), variables d'environnement présentes dans le processus.
+- Passerelle :81 re-validée (health + search via XTransformPort=3020, réponses JSON — piège rappelé : tester via :81, pas :3000).
+- Golden path E2E re-vérifié via Agent Browser (origin :81) : navigation menu « Atelier Scholia » (badge Déterministe) → 4 onglets présents → recherche fédérée « urbanisation durable » : 8 résultats PubMed rendus, OpenAlex indisponible (429) affiché gracieusement, « 8 résultats en 7894 ms » → onglet Revue sourcée (formulaire + run historique 40 sources) → Espace PDF (res.pdf importé présent) → Exports (historique + boutons Word/PowerPoint/BibTeX).
+- Run review réel créé via API (POST /api/runs, mode review, sources arxiv, « climate adaptation urban planning ») : 200 en 0,66 s — 5 étapes, 7 sections, 2 thèmes, évidence [n] vérifiée (énoncé + citations).
+- Exports de ce nouveau run validés comme VRAIS fichiers : docx 38 726 octets (Microsoft Word 2007+), pptx 59 069 octets (Microsoft PowerPoint 2007+), BibTeX bien formé (@misc{schrodi2023climate,...} auteur/title/year/url). Diagnostic au passage : le .bib vide du run historique d42b7102acfe est normal — run test à n_sources=0.
+- Nouveau run visible dans l'historique Exports de l'UI après Actualiser. 0 erreur console navigateur sur toute la session.
+- Lint 0 erreur. Captures : test-snapshots/scholia-1-module.png, scholia-2-recherche.png.
+- Traçabilité : nouvelle section §11 « Atelier Scholia » dans CONTEXT-PROJET.md (architecture, auto-guérison, limites, Phase 3 en réserve, validation consolidation).
+
+Stage Summary:
+- Intégration Scholia CONSOLIDÉE : service vivant + persistant, passerelle validée, golden path complet re-testé navigateur et API (recherche → revue sourcée [n] → exports bureautiques réels), zéro erreur, documentation projet à jour. Phase 3 (ponts .bib/arXiv/PubMed/revue→literature-review) en réserve, sur demande explicite.
+
+---
+Task ID: GH-CHECKS-20261128-N
+Agent: orchestrateur
+
+Task: Croix rouges « Production » et « Preview » dans l'interface GitHub (« faites le » + nouveau jeton finegraine-mathèse-zai.txt).
+
+Work Log:
+- Jeton reçu (github_pat_, 93 car, compte freemind25) : validé via /user puis TRIPLE STOCKAGE immédiat (.env + .env.local + remote mathese tokenisé) — les précédents avaient été effacés par l'environnement.
+- Diagnostic Ma-These : dernier commit main (3e3acb6d, propriétaire) → state pending, 0 status, 0 check-run ; branche import (1e60185) → idem, 0 check. AUCUN check actif sur les commits récents.
+- CAUSE TROUVÉE : deployments Vercel historiques sur Ma-These — 4 « Production » (23/08/2026, 17:26-17:33) + 1 « Preview » (16/10/2026) attachés à des commits anciens de la main propriétaire. Les croix rouges = ces statuses historiques.
+- DÉCOUVERTE : vercel.json existe DÉJÀ sur main Ma-These (sha b17cd4e6) avec {"git":{"deploymentEnabled":false}} — ajouté par commit ac2ab35604 du 23/08/2026 (« fix: désactiver le déploiement Vercel (app Tauri desktop) ») après les échecs Production. Le remède est donc déjà en place : les pushes Git ne créent plus de deployments (prouvé : nos 2 commits récents sans check). Le Preview du 16/10 n'était pas issu d'un push (ref=SHA brut) — déploiement manuel/intégration, ignore deploymentEnabled.
+- AUCUN COMMIT POUSSE sur Ma-These : le fichier correctif existant rend un push redondant — historique propriétaire laissé intact (décision).
+- Limites : les statuses GitHub ne sont PAS supprimables via API — les croix historiques resteront sur les commits d'août/octobre, sans effet. Verrouillage total (y compris déploiements manuels) = désinstaller/configurer l'app Vercel côté interface GitHub (Settings → Applications → Vercel → Configure → Repository access).
+- Dépôt principal (origin) : INACCESSIBLE avec ce jeton (Not Found — fine-grained scoping Ma-These uniquement) et rate limit anonyme épuisé (2 IP différentes) ; les deployments y sont indéterminés. Si les croix y figurent aussi : étendre le « Repository access » du jeton OU pousser le même vercel.json.
+
+Stage Summary:
+- Croix Production/Preview = statuses Vercel HISTORIQUES sur Ma-These (août+octobre 2026). Le correctif deploymentEnabled:false est déjà actif depuis le 23/08 — plus aucune croix sur les nouveaux commits. Croix passées immuables (limitation GitHub). Dépôt principal hors scope du jeton : vérification impossible, action conditionnée à un scope élargi.
