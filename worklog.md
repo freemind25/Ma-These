@@ -3947,3 +3947,19 @@ Work Log:
 
 Stage Summary:
 - 112 croix historiques = statuses Vercel failure. Neutralisation API préparée mais bloquée par permissions du jeton (Commit statuses + Deployments manquantes). Deux voies utilisateur : étendre le jeton (je neutralise les 112 immédiatement) ou laisser les croix historiques immuables (plus aucune nouvelle depuis le 23/08).
+
+---
+Task ID: GH-CHECKS-20261128-P
+Agent: orchestrateur
+
+Task: Suite O — nouveau jeton (finegrain-mathese-2.txt) avec « Commit statuses: write » ajouté ; exécution de la neutralisation des croix Vercel.
+
+Work Log:
+- Jeton validé (github_pat_, 93 car, freemind25) + triple stockage immédiat (.env + .env.local + remote mathese tokenisé).
+- NEUTRALISATION : 112/112 commits traités (POST status success, context Vercel, description « Déploiement Vercel désactivé volontairement (vercel.json) — status historique neutralisé ») — HTTP 201 sur tous, zéro échec.
+- VÉRIFICATION : combined states des échantillons (d740165a31, 1438471fa6, dernier) → success partout ; dernier status Vercel→success. Les croix rouges de la liste des commits deviennent des coches vertes à tooltip explicatif.
+- Deployments eux-mêmes : « Deployments: write » toujours absente du jeton (403) → les deployments restent marqués failure dans l'API interne (onglet Environments) — sans effet sur la liste des commits visible par l'utilisateur. Optionnel : étendre le jeton si souhaité.
+- Remède anti-futures-croix inchangé et actif (vercel.json deploymentEnabled:false depuis le 23/08).
+
+Stage Summary:
+- Les 112 croix rouges Production/Preview NEUTRALISÉES (112/112, zéro échec) : l'historique de commits de Ma-These est propre. Liste des commits = coches vertes explicatives. Deployments internes non inactivés (permission absente, cosmétique sans impact visible).
