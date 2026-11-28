@@ -3963,3 +3963,18 @@ Work Log:
 
 Stage Summary:
 - Les 112 croix rouges Production/Preview NEUTRALISÉES (112/112, zéro échec) : l'historique de commits de Ma-These est propre. Liste des commits = coches vertes explicatives. Deployments internes non inactivés (permission absente, cosmétique sans impact visible).
+
+---
+Task ID: GH-CHECKS-20261128-Q
+Agent: orchestrateur
+
+Task: Suite P — jeton étendu (Deployments:write ajouté) ; complétion de la neutralisation des deployments internes.
+
+Work Log:
+- Jeton validé (github_pat_, 93 car, freemind25) + triple stockage immédiat (.env + .env.local + remote mathese).
+- NEUTRALISATION DEPLOYMENTS : 112/112 marqués « inactive » (POST deployment-status, description « Historique neutralisé — déploiement Vercel désactivé volontairement (vercel.json) ») — HTTP 201 partout, zéro échec, permission Deployments:write confirmée.
+- VÉRIFICATION : derniers deployment-status des échantillons (d740165a31, 1438471fa6, 65080e6bf0) → inactive ; contrôle croisé des commit statuses → combined=success maintenu.
+- État final du dépôt : liste des commits = coches vertes explicatives (P) ; deployments internes = inactive (Q) ; aucun status en failure ; futur protégé (vercel.json deploymentEnabled:false depuis le 23/08).
+
+Stage Summary:
+- Neutralisation TOTALE des croix rouges Vercel sur Ma-These : 112 commit statuses neutralisés (P) + 112 deployments inactivés (Q), vérifiés par API sur échantillons. Dépôt propre et verrouillé contre les nouvelles croix. Mission « croix rouges Production/Preview » close intégralement.
