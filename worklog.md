@@ -3932,3 +3932,18 @@ Work Log:
 
 Stage Summary:
 - Croix Production/Preview = statuses Vercel HISTORIQUES sur Ma-These (août+octobre 2026). Le correctif deploymentEnabled:false est déjà actif depuis le 23/08 — plus aucune croix sur les nouveaux commits. Croix passées immuables (limitation GitHub). Dépôt principal hors scope du jeton : vérification impossible, action conditionnée à un scope élargi.
+
+---
+Task ID: GH-CHECKS-20261128-O
+Agent: orchestrateur
+
+Task: Suite N — l'utilisateur confirme que Ma-These est son SEUL dépôt GitHub ; objectif : faire disparaître les croix rouges Production/Preview.
+
+Work Log:
+- Ampleur exacte mesurée : 112 deployments Vercel (4 Preview-ish 1 Preview + 111 Production), 112 commits SHA uniques, tous avec status « Vercel → failure » (context Vercel, ex. id 52743233303) ; 1 check-run « Vercel Preview Comments → success » (inoffensif).
+- TENTATIVE DE NEUTRALISATION PAR API : méthode = superposer un commit status « success » (context Vercel, description transparente « Déploiement Vercel désactivé volontairement (vercel.json) — status historique neutralisé ») sur chaque SHA. Test POST → HTTP 403 « Resource not accessible by personal access token » : le fine-grained actuel n'a PAS la permission « Commit statuses: write ». Permission « Deployments: write » testée également → 403 aussi.
+- Script de neutralisation complet prêt (pagination deployments, 112 SHAs uniques, POST statuses, vérification combined) — en attente d'un jeton avec « Commit statuses: Read and write ».
+- Rappel : le remède anti-futures-croix est déjà actif (vercel.json deploymentEnabled:false, commit ac2ab35604 du 23/08) ; commits récents (3e3acb6d, 1e60185) prouvés sans check ni status.
+
+Stage Summary:
+- 112 croix historiques = statuses Vercel failure. Neutralisation API préparée mais bloquée par permissions du jeton (Commit statuses + Deployments manquantes). Deux voies utilisateur : étendre le jeton (je neutralise les 112 immédiatement) ou laisser les croix historiques immuables (plus aucune nouvelle depuis le 23/08).
