@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-// ThesisFrame — Knowledge Core v2 (distillé de 25 sources de référence)
+// ThesisFrame — Knowledge Core v2 (distillé de 26 sources de référence)
 // SOURCE UNIQUE DE VÉRITÉ — savoir métier digéré
 // ═══════════════════════════════════════════════════════════════
 //
@@ -38,6 +38,8 @@
 //   Machiridza & Muringani — Understanding and Developing a Problem Statement (énoncé du
 //     problème : distinctions objectif/questions, entonnoir général→spécifique, 3 propositions
 //     de Clark et al. 1977 — principale/interactive/spéculative)
+//   DAS — Deep Academic Survey (Xu et al., arXiv 2608.18034 ; patterns agentic de synthèse
+//     de survey — ingestion 2026-11-28, générateur non publié : patterns seuls, pas un outil)
 //
 // ═══════════════════════════════════════════════════════════════
 
@@ -47,7 +49,7 @@
  * chaque changement dans docs/ARCHITECTURE-CONNAISSANCE.md. Sert au stamp
  * « Provenance des savoirs » (specs/sceau-provenance-savoirs).
  */
-export const KNOWLEDGE_CORE_VERSION = "2026-11-26";
+export const KNOWLEDGE_CORE_VERSION = "2026-11-28";
 
 /**
  * Module identifiers that can be selectively injected.
@@ -686,6 +688,15 @@ const LITERATURE_REVIEW_MODULE = `
 ### Protocole SPAR-4-SLR et conduite accélérée (Paul, IJCS 2024)
 - SPAR-4-SLR : Assemblage (Acquisition → Organisation) puis Procédure (Purification → Évaluation) — nominalise et archive chaque décision du pipeline SLR
 - Plan 7 jours d'une revue assistée IA : J1 périmètre + type de revue (narrative/systématique/scoping) + politique IA des revues cibles ; J2 2-3 bases + critères in/exclusion + DOI vérifiés ; J3 PDF vérifiés + matrice d'extraction (variante compacte : auteur, année, méthode, résultat, limite — chaque sortie IA revérifiée à la source) ; J4 3-5 thèmes + gaps + plan chiffré ; J5-J6 rédaction (abstract et titre EN DERNIER) ; J7 correspondance citation↔référence + contrôle de similitude + Think. Check. Submit.
+
+### Patterns de synthèse agentic DAS — Deep Academic Survey (Xu et al., arXiv 2608.18034)
+- Cadre de référence pour surveys publication-oriented (DAS-Bench : 4.34/5 vs 4.03 pour le meilleur concurrent ; préféré 27/30 en évaluation d'experts aveugles). Générateur non publié au 28/11/2026 → les PATTERNS sont ingérés comme doctrine méthodologique, pas comme un outil
+- Taxonomie racinée candidate-grounded : le plan de revue se construit APRÈS identification des papiers candidats — chaque nœud = portée sémantique + rôle structurel (intro/section/sous-thème) + objectif d'écriture. SI un plan est écrit avant le corpus → il est vide par construction
+- Routage inverse papier→section : chaque papier retenu est affecté aux nœuds où il apporte une contribution (≥ 1) ; un papier non routé = à exclure ou à relire. Inverse du schéma « plan puis remplir »
+- Planification hiérarchique claims→citations : tout énoncé du plan porte déjà ses citations AVANT rédaction — interdit le paragraphe sans source, garantit l'évidence [n]. Investir en planification pour économiser en rédaction
+- Reviewer en boucle scoped : la relecture émet des actions discrètes (ACCEPT / DIRECT_EDIT / REPLAN_PARAGRAPH / REPLAN_SECTION) ; chaque correction ne réactive QUE les états affectés — jamais une régénération globale. Coût contrôlé, décisions traçables
+- Séparation analyse/manuscrit : l'analyse des papiers (métadonnées, résumés, contributions, verbatims paginés) est réutilisable et survit aux replans ; le manuscrit est une construction dérivée régénérable
+- Transposition doctorale : doctrine applicable manuellement à une revue classique — matrice d'extraction (SLR) = couche « analyse réutilisable » ; plan thématique = taxonomie ; correspondance citation↔référence (J7 SPAR) = évidence [n]
 
 ### Typologie et conduite des revues (Snyder 2019)
 - La revue de littérature = méthodologie de recherche à part entière, pas un préalable de rédaction. Menée ad hoc → suppositions faussées, conclusions fragiles

@@ -4011,3 +4011,21 @@ Work Log:
 
 Stage Summary:
 - DAS analysé à fond : projet remarquable MAIS non intégrable en tant que fonctionnalité (cœur privé). Valeur réelle = patterns méthodologiques pour faire évoluer notre revue de littérature. 3 options soumises à l'utilisateur.
+
+---
+Task ID: INTEG-DAS-20261128-T
+Agent: orchestrateur
+
+Task: Exécution des 3 recommandations de l'analyse DAS (suite S) — « faites le nécessaire » : ingestion des patterns dans knowledge-core, surveillance du dépôt, zéro intégration fonctionnelle.
+
+Work Log:
+- INGESTION (option 1) : section « Patterns de synthèse agentic DAS — Deep Academic Survey (Xu et al., arXiv 2608.18034) » insérée dans le module LITERATURE_REVIEW de src/lib/ai/knowledge-core.ts (même pattern que SPAR-4-SLR, placée entre SPAR et Snyder). Contenu : 7 puces — cadre benchmarké (DAS-Bench 4.34/5 vs 4.03, 27/30 experts aveugles ; générateur non publié → doctrine, pas un outil), taxonomie racinée candidate-grounded (plan APRÈS corpus), routage inverse papier→section, planification hiérarchique claims→citations (évidence [n] avant rédaction), reviewer en boucle scoped (ACCEPT / DIRECT_EDIT / REPLAN_PARAGRAPH / REPLAN_SECTION, réactivation minimale), séparation analyse/manuscrit, transposition doctorale manuelle (matrice SLR = couche analyse ; plan thématique = taxonomie ; J7 SPAR = évidence [n]).
+- MÉTADONNÉES COHÉRENTES : header « Sources distillées » 25 → 26 sources (ligne DAS ajoutée) ; KNOWLEDGE_CORE_VERSION 2026-11-26 → 2026-11-28 ; table de versions docs/ARCHITECTURE-CONNAISSANCE.md §6 ter complétée (ligne 2026-11-28).
+- BUDGET (capteur permanent) : full core 71 428 → 73 206 car. (~23 809 → ~24 402 tokens, +593) — sous le budget 26 000 (marge 1 598) ; module literature-review 3 929 tok < cap 5 000. Test knowledge-core.budget.test.ts : 7/7 vert (13 modules, 29 modes). Aucun ajustement de budget requis.
+- PROPAGATION VÉRIFIÉE fonctionnellement (bun -e) : getKnowledgeCore() contient la section ; modes consommateurs 'literature-review' et 'revue-litterature' contiennent les patterns DAS (via SPECIALIZATION_PROMPTS).
+- VEILLE (option 2) : cron « Veille dépôt DAS (release générateur) » créé — job 553631, quotidien 09:00 tz Etc/GMT-1, priorité 5. Méthode corrigée après diagnostic : l'API GitHub anonyme est rate-limitée depuis cette IP (testé : 403 quota) et le jeton .env ne couvre pas les dépôts publics → veille par raw.githubusercontent.com + pages HTML, ligne de base mesurée : 4 marqueurs « To be released » dans le README raw (§27, §28, §55-56, §184) + dossier DAS/ placeholder. Déclenchement : diminution des marqueurs OU code .py dans DAS/ OU release/tag → « RELEASE DÉTECTÉE » + évaluation (pattern Scholia : analyse avant décision). Premier job 553630 recréé en 553631 après découverte du rate-limit.
+- ZÉRO INTÉGRATION FONCTIONNELLE (option 3) : aucun fichier UI/module/mini-service touché — seuls knowledge-core.ts + ARCHITECTURE-CONNAISSANCE.md édités.
+- VALIDATION : lint 0 erreur ; navigateur (app :81 via localhost) rendue « Ma Thèse — Assistant de thèse », sidebar complète (26 modes, Atelier Scholia visible), module « Assistant IA d'écriture » ouvert, 0 erreur console, 0 erreur page ; dev.log propre (API 200, /api/ai-writing compile sans erreur).
+
+Stage Summary:
+- Les 3 recommandations DAS exécutées : patterns ingérés dans le noyau (version 2026-11-28, budget sain, propagation modes vérifiée), veille quotidienne du dépôt active (job 553631, méthode raw/HTML anti-rate-limit, ligne de base 4 marqueurs), aucune intégration fonctionnelle (générateur toujours non publié). Reste conditionnel : évaluation d'intégration au jour de la release du générateur DAS.

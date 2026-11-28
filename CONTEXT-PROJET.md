@@ -295,6 +295,15 @@ L'utilisateur possède un **unique dépôt GitHub** : `freemind25/Ma-These`. Tou
 - **Croix rouges Vercel neutralisées** (mission 28/11) : 112 commit statuses « Vercel failure » superposés en coches vertes à description honnête (112/112, zéro échec) + 112 deployments marqués `inactive`. Les croix étaient historiques (août→octobre). Remède anti-récurrence déjà actif : `vercel.json` `{"git":{"deploymentEnabled":false}}` (commit ac2ab35604 du 23/08).
 - **Conventions** : ne jamais pousser sur la main de Ma-These sans demande explicite ; les livraisons de la lignée passent exclusivement par la branche dédiée en fast-forward ; toute mission → entrée worklog (séquence M→R pour la période 27-28/11).
 
+## 13. Ingestion patterns DAS — Deep Academic Survey (28/11/2026)
+
+**Source analysée** : DAS (Zhikai Xu et al., Zhejiang University + SJTU, arXiv 2608.18034) — premier framework agentic stateful générant des surveys publication-oriented en <1 h (DAS-Bench : 4.34/5 vs 4.03 au meilleur concurrent ; préféré 27/30 par experts aveugles). Le **générateur n'est pas publié** (dossier `DAS/` du dépôt = placeholder « To be released » au 28/11/2026) → **aucune intégration fonctionnelle** ; valeur = doctrine méthodologique.
+
+- **Ingestion** (§6 ter d'ARCHITECTURE-CONNAISSANCE.md, version `2026-11-28`) : section « Patterns de synthèse agentic DAS » dans le module `literature-review` du knowledge-core — 7 puces : taxonomie racinée candidate-grounded (plan construit APRÈS le corpus), routage inverse papier→section, planification hiérarchique claims→citations (évidence [n] avant rédaction), reviewer en boucle scoped (ACCEPT / DIRECT_EDIT / REPLAN_PARAGRAPH / REPLAN_SECTION — réactivation minimale), séparation analyse réutilisable/manuscrit dérivé, transposition doctorale manuelle. Budget : +593 tok (full core ~24 402/26 000 ; literature-review 3 929/5 000) — capteur 7/7 vert.
+- **Modes nourris** : `literature-review` et `revue-litterature` (propagation vérifiée fonctionnellement via `SPECIALIZATION_PROMPTS`).
+- **Veille du dépôt** : cron quotidien 09:00 (Etc/GMT-1), job **553631**. Contrainte découverte : l'API GitHub anonyme est rate-limitée depuis cette IP → veille par `raw.githubusercontent.com` + pages HTML ; ligne de base = 4 marqueurs « To be released » dans le README raw + dossier `DAS/` placeholder. Signaleur : diminution des marqueurs / code `.py` dans `DAS/` / release ou tag → « RELEASE DÉTECTÉE » + évaluation d'intégration (pattern Scholia : analyse avant décision).
+- **Au jour de la release du générateur** : évaluer l'intégration selon le protocole Scholia (analyse complète → décision → phases).
+
 ## Décisions d'architecture — corrections de l'annexe technique (test de production, 16/09/2026)
 
 Suite au test de production réelle (annexe technique A.1-A.13 du livrable), les décisions suivantes sont **tranchées et définitives** :

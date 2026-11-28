@@ -213,6 +213,7 @@ contenu édité, ingestion, compaction) et à consigner ici :
 | Version | Date | Changement |
 |---|---|---|
 | `2026-10-03` | 2026-10-03 | Valeur initiale — 13 modules, 65 382 car. / ~21 794 tok |
+| `2026-11-28` | 2026-11-28 | Ingestion patterns DAS (Xu et al., arXiv 2608.18034 — Deep Academic Survey) : section « Patterns de synthèse agentic DAS » dans le module `literature-review` (taxonomie racinée candidate-grounded, routage inverse papier→section, planification claims→citations, reviewer scoped, séparation analyse/manuscrit). Générateur non publié → doctrine méthodologique, pas un outil. Surveillance du dépôt en cron quotidien |
 
 **Stamp « Provenance des savoirs »** (`specs/sceau-provenance-savoirs/`) : chaque génération du
 brouillon de chapitre et de l'assistant d'écriture émet un événement SSE `stamp` **en fin de flux,
