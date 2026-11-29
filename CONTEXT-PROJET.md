@@ -304,6 +304,16 @@ L'utilisateur possède un **unique dépôt GitHub** : `freemind25/Ma-These`. Tou
 - **Veille du dépôt** : cron quotidien 09:00 (Etc/GMT-1), job **553631**. Contrainte découverte : l'API GitHub anonyme est rate-limitée depuis cette IP → veille par `raw.githubusercontent.com` + pages HTML ; ligne de base = 4 marqueurs « To be released » dans le README raw + dossier `DAS/` placeholder. Signaleur : diminution des marqueurs / code `.py` dans `DAS/` / release ou tag → « RELEASE DÉTECTÉE » + évaluation d'intégration (pattern Scholia : analyse avant décision).
 - **Au jour de la release du générateur** : évaluer l'intégration selon le protocole Scholia (analyse complète → décision → phases).
 
+## 14. Ingestion des ressources pédagogiques + onglet unique (28/11/2026, cycle ressources-pedagogiques-noyau)
+
+Carence relevée par le propriétaire : les infographies « Ressources pédagogiques » (bas du tableau de bord) étaient affichées sans que leur savoir passe entièrement par le protocole d'ingestion. Constat : 3/5 déjà digérées (Snyder → `literature-review`, Sandelowski et UWA → `methodology`) ; **2 absentes du noyau**.
+
+- **Ingestion** (version noyau `2026-11-28-b`, §6 sexies d'ARCHITECTURE-CONNAISSANCE.md) : nouveau module `supervision` (14e) — démarche en 7 étapes à portes logiques du choix du directeur (@PhDtoProfMentor, digest compact + fichier de détail) ; section « Article de recherche vs article de revue (Editage / R. Aliani) » dans `publication` (formats primaire/secondaire, quotas de mots). Header socle 26 → 28 sources. Capteur de budget : full core ~25 317/26 000 tok, mode directeur ~18 820/19 800, 14 modules — 7/7 vert.
+- **Propagation** : modes `supervision` (documents de direction — module ajouté à son injection) et `directeur` (+ module `supervision`, ligne d'aiguillage étendue à la section ENCADREMENT) ; modes tiers byte-identiques (vérifié : grammaire inchangé, patterns DAS intacts).
+- **UI (regroupement demandé)** : section du tableau de bord supprimée (`resources-section.tsx` supprimé) ; **onglet unique** « Ressources pédagogiques » (vue `ressources`, catégorie Structure & Planification, à côté de « Boîte doctorale ») — bandeau « Savoir intégré au noyau : 5/5 — version du noyau », badge de provenance par carte (« Noyau : module X »), visionneur multi-pages conservé. `GraduationCap` ajouté à `ICON_MAP` (corrige au passage l'icône manquante de `theses-en-ligne`).
+- **Version côté client** : `src/lib/ai/knowledge-core-version.ts` (module léger réexporté par `knowledge-core.ts`) — l'UI affiche la version sans embarquer le socle.
+- Specs : `specs/ressources-pedagogiques-noyau/` (spec, plan, tasks, preuves).
+
 ## Décisions d'architecture — corrections de l'annexe technique (test de production, 16/09/2026)
 
 Suite au test de production réelle (annexe technique A.1-A.13 du livrable), les décisions suivantes sont **tranchées et définitives** :

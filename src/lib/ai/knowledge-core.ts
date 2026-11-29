@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-// ThesisFrame — Knowledge Core v2 (distillé de 26 sources de référence)
+// ThesisFrame — Knowledge Core v2 (distillé de 28 sources de référence)
 // SOURCE UNIQUE DE VÉRITÉ — savoir métier digéré
 // ═══════════════════════════════════════════════════════════════
 //
@@ -40,6 +40,10 @@
 //     de Clark et al. 1977 — principale/interactive/spéculative)
 //   DAS — Deep Academic Survey (Xu et al., arXiv 2608.18034 ; patterns agentic de synthèse
 //     de survey — ingestion 2026-11-28, générateur non publié : patterns seuls, pas un outil)
+//   PhDtoProfMentor — How to Choose a Great PhD Supervisor in 7 Steps (infographie ; ingestion
+//     2026-11-28-b : démarche en 7 étapes avec portes logiques → module supervision)
+//   Editage Open Academics (R. Aliani) — Research Paper vs Review Paper (infographie ; ingestion
+//     2026-11-28-b : formats article primaire/secondaire → module publication)
 //
 // ═══════════════════════════════════════════════════════════════
 
@@ -48,8 +52,10 @@
  * socle (module ajouté, contenu édité, ingestion, compaction). Consignée à
  * chaque changement dans docs/ARCHITECTURE-CONNAISSANCE.md. Sert au stamp
  * « Provenance des savoirs » (specs/sceau-provenance-savoirs).
+ * Définie dans knowledge-core-version.ts (module léger, importable côté
+ * client sans embarquer le socle), réexportée ici pour compatibilité.
  */
-export const KNOWLEDGE_CORE_VERSION = "2026-11-28";
+export { KNOWLEDGE_CORE_VERSION } from "./knowledge-core-version";
 
 /**
  * Module identifiers that can be selectively injected.
@@ -61,6 +67,7 @@ export type KnowledgeModule =
   | "coherence"
   | "auto-edition"
   | "peer-review"
+  | "supervision"
   | "methodology"
   | "writing-process"
   | "literature-review"
@@ -831,6 +838,11 @@ const PUBLICATION_MODULE = `
 - SI plusieurs chapitres = même jeu de données → un seul article (anti-salami)
 - SI article soumis avant soutenance → chapitre correspondant doit être compatible
 
+### Article de recherche vs article de revue (Editage / R. Aliani)
+- Article de recherche = littérature PRIMAIRE : rapporte une étude originale menée par les auteurs (question → données nouvelles collectées → analyse/interprétation) ; structure complète : abstract, intro, contexte, méthodes, résultats, interprétation + discussion des implications, contribution à la littérature, suggestions de recherche future ; longueur ~3 000-6 000 mots (certaines revues jusqu'à 12 000)
+- Article de revue = littérature SECONDAIRE : aucune donnée nouvelle ; analyse critique de la littérature publiée sur un sujet ; perspective équilibrée — SI les disciplines rapportent des résultats en conflit → expliciter les raisons ; signale les problèmes et lacunes de la littérature existante ; longueur ~8 000-10 000 mots (revues plus courtes possibles selon la revue)
+- SI l'objectif est de rapporter des résultats originaux → format article de recherche ; SI l'objectif est de synthétiser/critiquer l'existant → format article de revue (méthodologie de conduite : voir module Literature-review). Ne jamais intituler « revue » un article qui ne fait que décrire une étude, ni « étude originale » une synthèse sans données propres
+
 ### Choix de revue
 - SI revue choisie AVANT rédaction → manuscrit calibré, moins de révisions
 - SI travaux de référence du sous-champ publiés dans cette revue → bon indicateur de scope
@@ -895,6 +907,27 @@ Cohérence intro/discussion et texte/tableau : voir module Cohérence (principes
 - La biblio est obligatoire même si tout est référencé en notes : « Ce serait manquer de politesse envers le lecteur que de l'obliger à feuilleter toute la thèse pour trouver une référence »
 - Table des matières finale : TOUS chapitres, sous-chapitres, sections avec numéros, pages et titres EXACTS correspondant au texte. Un seul écart = erreur impérative
 - Placer la TdM juste après le frontispice, pas après la préface
+`;
+
+// ───────────────────────────────────────
+// Module: SUPERVISION — choix du directeur et relation d'encadrement (@PhDtoProfMentor)
+// ───────────────────────────────────────
+
+const SUPERVISION_MODULE = `
+## ENCADREMENT — CHOISIR SON DIRECTEUR DE THÈSE
+
+### Démarche en 7 étapes avec portes logiques (@PhDtoProfMentor)
+Démarche séquentielle — SI un critère échoue à une étape → revenir à l'étape précédente (recadrer la recherche), JAMAIS avancer par défaut :
+1. Recenser les directeurs potentiels : membres du champ d'intérêt — publications, projets, profils académiques
+2. Évaluer l'alignement : SI projets du directeur ≠ objectifs académiques du doctorant → écarter et reprendre
+3. Vérifier la capacité d'accueil : SI aucun nouveau doctorant accepté ou capacité de supervision saturée → écarter
+4. Recueillir le retour des étudiants (actuels/anciens) : style de supervision réel, environnement de travail
+5. Vérifier la disponibilité : charge en cours, réactivité habituelle
+6. Rencontres d'information courtes (visio/téléphone) : opportunités de recherche, compatibilité personnelle
+7. Évaluer ressources et soutien : financement, développement professionnel, ce que le département offre
+- Décision finale informée : peser ENSEMBLE adéquation scientifique, compatibilité humaine, ressources disponibles — jamais un seul facteur isolé
+- SI le doctorant hésite sur son encadrement ou doit formuler une demande de direction → guider selon ces 7 étapes AVANT de rédiger la demande officielle (la demande gagne à argumenter l'alignement établi aux étapes 2 et 6)
+- SI relation de direction difficile → distinguer : problème d'alignement scientifique (étape 2), de disponibilité (étape 5) ou de compatibilité (étape 6) — le remède diffère
 `;
 
 // ───────────────────────────────────────
@@ -975,6 +1008,7 @@ const MODULES: Record<KnowledgeModule, string> = {
   coherence: COHERENCE_MODULE,
   'auto-edition': AUTO_EDITION_MODULE,
   'peer-review': PEER_REVIEW_MODULE,
+  supervision: SUPERVISION_MODULE,
   methodology: METHODOLOGY_MODULE,
   'writing-process': WRITING_PROCESS_MODULE,
   'literature-review': LITERATURE_REVIEW_MODULE,

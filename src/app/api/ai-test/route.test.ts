@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { POST } from "./route";
 import { detectBackend, getBaseUrl, isKeylessProvider, getProviderExtraHeaders, isAnthropicFormat } from "@/lib/ai/ai-provider";
+import { gatewayFetch } from "@/lib/ai/gateway-fetch";
 import AiSDK from "z-ai-web-dev-sdk";
 
 // ── Mocks ───────────────────────────────────────────────────────────────
@@ -22,16 +23,25 @@ vi.mock("@/lib/ai/hardcoded-keys", () => ({
   getHardcodedKey: vi.fn().mockReturnValue(undefined),
 }));
 
+// ── Mock du transport ───────────────────────────────────────────────────
+// La route passe par gatewayFetch (node:https — v1.10.13) : le fetch global
+// n'est PLUS utilisé pour les URLs https, donc le stub global d'origine
+// n'interceptait plus rien (les tests « API backend » frappaient réellement
+// api.openai.com). On mocke le module gatewayFetch — intents inchangés.
+vi.mock("@/lib/ai/gateway-fetch", () => ({
+  gatewayFetch: vi.fn(),
+}));
+
 const mockDetectBackend = vi.mocked(detectBackend);
 const mockGetBaseUrl = vi.mocked(getBaseUrl);
 const mockIsKeylessProvider = vi.mocked(isKeylessProvider);
 const mockGetProviderExtraHeaders = vi.mocked(getProviderExtraHeaders);
 const mockIsAnthropicFormat = vi.mocked(isAnthropicFormat);
 const mockAiSDKCreate = vi.mocked(AiSDK.create);
-
-// Spy on global fetch
-const mockFetch = vi.fn();
-vi.stubGlobal("fetch", mockFetch);
+// Typage volontairement malléable (Mock, pas vi.mocked) : les réponses
+// simulées sont des objets partiels (ok/json/text/status) — caster chacune
+// en Response complet alourdirait les tests sans aucune valeur.
+const mockGatewayFetch = gatewayFetch as unknown as Mock;
 
 function createRequest(body: unknown): Request {
   return new Request("http://localhost:3000/api/ai-test", {
@@ -171,7 +181,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return ok:true with provider and model on success", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -188,7 +198,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should use Authorization Bearer header for openai", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -197,7 +207,8 @@ describe("POST /api/ai-test", () => {
         createRequest({ provider: "openai", apiKey: "sk-test" }) as any
       );
 
-      expect(mockFetch).toHaveBeenCalledWith(
+      expect(mockGatewayFetch).toHaveBeenCalledWith(
+        "openai",
         expect.any(String),
         expect.objectContaining({
           headers: expect.objectContaining({
@@ -209,7 +220,7 @@ describe("POST /api/ai-test", () => {
 
     it("should use x-api-key header for anthropic", async () => {
       mockIsAnthropicFormat.mockReturnValue(true);
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -218,7 +229,8 @@ describe("POST /api/ai-test", () => {
         createRequest({ provider: "anthropic", apiKey: "sk-ant-test" }) as any
       );
 
-      expect(mockFetch).toHaveBeenCalledWith(
+      expect(mockGatewayFetch).toHaveBeenCalledWith(
+        "anthropic",
         expect.any(String),
         expect.objectContaining({
           headers: expect.objectContaining({
@@ -230,7 +242,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should use /chat/completions endpoint for openai", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -239,7 +251,8 @@ describe("POST /api/ai-test", () => {
         createRequest({ provider: "openai", apiKey: "sk-test" }) as any
       );
 
-      expect(mockFetch).toHaveBeenCalledWith(
+      expect(mockGatewayFetch).toHaveBeenCalledWith(
+        expect.anything(),
         expect.stringContaining("/chat/completions"),
         expect.anything()
       );
@@ -247,7 +260,7 @@ describe("POST /api/ai-test", () => {
 
     it("should use /chat/completions endpoint for anthropic (OpenAI-compatible passthrough)", async () => {
       mockIsAnthropicFormat.mockReturnValue(true);
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -257,14 +270,15 @@ describe("POST /api/ai-test", () => {
       );
 
       // The ai-test route uses /chat/completions for all providers (simplified test endpoint)
-      expect(mockFetch).toHaveBeenCalledWith(
+      expect(mockGatewayFetch).toHaveBeenCalledWith(
+        expect.anything(),
         expect.stringContaining("/chat/completions"),
         expect.anything()
       );
     });
 
     it("should default model to gpt-4o-mini for openai when not specified", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -273,13 +287,13 @@ describe("POST /api/ai-test", () => {
         createRequest({ provider: "openai", apiKey: "sk-test" }) as any
       );
 
-      const bodyArg = JSON.parse(mockFetch.mock.calls[0][1].body);
+      const bodyArg = JSON.parse(mockGatewayFetch.mock.calls[0][2].body);
       expect(bodyArg.model).toBe("gpt-4o-mini");
     });
 
     it("should default model to claude-3-haiku for anthropic when not specified", async () => {
       mockIsAnthropicFormat.mockReturnValue(true);
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({}),
       });
@@ -288,7 +302,7 @@ describe("POST /api/ai-test", () => {
         createRequest({ provider: "anthropic", apiKey: "sk-ant-test" }) as any
       );
 
-      const bodyArg = JSON.parse(mockFetch.mock.calls[0][1].body);
+      const bodyArg = JSON.parse(mockGatewayFetch.mock.calls[0][2].body);
       expect(bodyArg.model).toBe("claude-3-haiku-20240307");
     });
   });
@@ -301,7 +315,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return 502 when fetch returns non-ok response", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 500,
         text: () => Promise.resolve("Internal Server Error"),
@@ -317,7 +331,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return 502 with friendly message for 503 all_keys_failed", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 503,
         text: () =>
@@ -337,7 +351,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return 502 with friendly message for 429 rate limit", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 429,
         text: () =>
@@ -357,7 +371,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return 502 with friendly message for 401 invalid key", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 401,
         text: () =>
@@ -376,7 +390,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return 502 with friendly message for 404 model not found", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 404,
         text: () => Promise.resolve(JSON.stringify({ error: { type: "not_found", message: "Model not found" } })),
@@ -393,7 +407,7 @@ describe("POST /api/ai-test", () => {
 
     it("should truncate error text to 300 chars", async () => {
       const longError = "x".repeat(500);
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 500,
         text: () => Promise.resolve(longError),
@@ -408,7 +422,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should handle Mistral-style error format (top-level message/code)", async () => {
-      mockFetch.mockResolvedValue({
+      mockGatewayFetch.mockResolvedValue({
         ok: false,
         status: 400,
         text: () =>
@@ -427,7 +441,7 @@ describe("POST /api/ai-test", () => {
     });
 
     it("should return 500 when fetch throws an unexpected error", async () => {
-      mockFetch.mockRejectedValue(new Error("Network error"));
+      mockGatewayFetch.mockRejectedValue(new Error("Network error"));
 
       const res = await POST(
         createRequest({ provider: "openai", apiKey: "sk-test" }) as any

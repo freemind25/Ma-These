@@ -5,7 +5,7 @@
 import { buildPrompt } from '../prompt-builder';
 
 export const SUPERVISION_PROMPT = buildPrompt({
-  modules: ['style'],
+  modules: ['supervision', 'style'],
   specialization: `Tu es un assistant spécialisé dans la rédaction de documents de supervision pour les doctorants francophones.
 
 TYPES DE DOCUMENTS :

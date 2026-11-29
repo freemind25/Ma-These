@@ -77,4 +77,4 @@ Ma Thèse réunit dans une seule application cohérente **46 modules** organisé
 
 - **Guide intégré** : icône d'aide (?) de l'en-tête de l'application — guide consultable en contexte, avec recherche.
 - **Notice d'utilisation** : `docs/NOTICE-UTILISATION.md` (+ version PDF) — installation, configuration, parcours recommandé, guide de chaque module, dépannage.
-- **Ressources pédagogiques** intégrées au tableau de bord (infographies : choix du directeur de thèse, article de recherche vs revue).
+- **Ressources pédagogiques** regroupées dans un onglet dédié du menu (5 infographies/fiches) — le savoir de chacune est digéré dans le knowledge-core et alimente les modes IA (badge de provenance par ressource).

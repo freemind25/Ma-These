@@ -53,7 +53,8 @@ export type ViewId =
   | "veille-academique"
   | "soutenance"
   | "atelier-scholia"
-  | "brouillon-chapitre";
+  | "brouillon-chapitre"
+  | "ressources";
 
 export type NavCategory =
   | "_pinned"   // toujours visible en haut (dashboard, editor)
@@ -186,6 +187,13 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     label: "Boîte doctorale",
     icon: "Briefcase",
     description: "Checklist, calendrier, documents et suivi doctoral",
+    category: "structure",
+  },
+  {
+    id: "ressources",
+    label: "Ressources pédagogiques",
+    icon: "GraduationCap",
+    description: "Guides et infographies doctorales — savoir digéré dans le noyau IA",
     category: "structure",
   },
   {

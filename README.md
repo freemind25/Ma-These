@@ -81,7 +81,7 @@
 
 ## Ressources pédagogiques
 
-Guides, fiches de lecture et infographies sélectionnés, également disponibles dans l'application (tableau de bord → « Ressources pédagogiques », visionneur multi-pages).
+Guides, fiches de lecture et infographies sélectionnés, regroupés dans un **onglet unique** de l'application (menu latéral → Structure & Planification → « Ressources pédagogiques », visionneur multi-pages). Le savoir de chaque ressource est **digéré dans le noyau de connaissances** (knowledge-core) et alimente les modes d'écriture IA — un badge « Noyau : module X » indique la destination de chaque ressource.
 
 <p>
   <img src="public/resources/choisir-directeur-these-7-etapes.jpg" alt="Les 7 étapes pour choisir un bon directeur de thèse" width="300" />

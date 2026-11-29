@@ -1,7 +1,7 @@
 # Architecture de la Gestion des Connaissances
 
 > ThesisFrame v1.9.0 — Guide pour contributeurs (humains ou IA)
-> Dernière mise à jour : 3 octobre 2026 (digestion Snyder 2019 — revues de littérature)
+> Dernière mise à jour : 28 novembre 2026 (ingestion des ressources pédagogiques — §6 sexies)
 
 ---
 
@@ -70,8 +70,8 @@ src/app/api/
 
 **C'est la seule source de vérité.** Contient les règles, critères et grilles méthodologiques digérées de 7 ouvrages.
 
-- 11 modules de connaissance sélectionnables
-- ~3 900 tokens pour le noyau complet
+- 14 modules de connaissance sélectionnables
+- ~25 300 tokens pour le noyau complet (mesure capteur 2026-11-28-b)
 - Injection sélective : chaque spécialisation déclare les modules dont elle a besoin
 
 **Règle absolue :** Si un contenu est du savoir métier (règle, critère, grille, norme), il va ici. Partout ailleurs, c'est une duplication.
@@ -109,12 +109,17 @@ La calibration adapte le **comportement** (ton, granularité, pédagogie) sans m
 | `peer-review` | Existant | ~380 | peer-review, revision-plan |
 | `methodology` | Kumar, Salkind, Sandelowski (2000), STUDYSmarter (UWA) | ~4 470 | directeur, hypothesis, methodology, revue-litterature |
 | `writing-process` | White | ~310 | directeur, scientific-writing, theory, revision-plan |
-| `literature-review` | Ollhoff, Snyder (2019) | ~3 094 | literature-review, revue-litterature |
+| `literature-review` | Ollhoff, Snyder (2019), DAS (2026-11-28) | ~3 094 | literature-review, revue-litterature |
 | `data-analysis` | Rae & Wong | ~310 | (disponible, pas encore injecté) |
 | `grant-writing` | Smith & Works | ~340 | (disponible, pas encore injecté) |
-| `publication` | Gastel & Day | ~380 | directeur, abstract, verification-publication |
+| `publication` | Gastel & Day, Editage/R. Aliani (2026-11-28-b) | ~380 | directeur, abstract, peer-review, verification-sources, verification-publication |
+| `supervision` | @PhDtoProfMentor (2026-11-28-b) | ~510 | supervision (documents de direction), directeur |
 
-> **Jetons — note de mesure (2026-10-03) :** la colonne « Tokens » ci-dessus conserve des estimations historiques ; la mesure faisant foi est le capteur `src/lib/ai/knowledge-core.budget.test.ts` (full core ~21 794 tokens mesurés / budget 22 000 — marge ~206 tok ; méthodologie ~4 470 / plafond 5 000, toujours le plus grand module).
+> **Jetons — note de mesure (2026-11-28-b) :** la colonne « Tokens » ci-dessus conserve des
+> estimations historiques ; la mesure faisant foi est le capteur `src/lib/ai/knowledge-core.budget.test.ts`
+> (full core 75 950 car. / ~25 317 tokens mesurés / budget 26 000 — marge ~683 tok ; méthodologie
+> ~4 999 / plafond 5 000, toujours le plus grand module ; `supervision` ~510, `publication` ~2 802).
+> 14 modules, 29 modes — 14e module ajouté le 2026-11-28-b.
 
 ### Détail du module `coherence` (v1.8.3 — enrichi)
 
@@ -214,6 +219,7 @@ contenu édité, ingestion, compaction) et à consigner ici :
 |---|---|---|
 | `2026-10-03` | 2026-10-03 | Valeur initiale — 13 modules, 65 382 car. / ~21 794 tok |
 | `2026-11-28` | 2026-11-28 | Ingestion patterns DAS (Xu et al., arXiv 2608.18034 — Deep Academic Survey) : section « Patterns de synthèse agentic DAS » dans le module `literature-review` (taxonomie racinée candidate-grounded, routage inverse papier→section, planification claims→citations, reviewer scoped, séparation analyse/manuscrit). Générateur non publié → doctrine méthodologique, pas un outil. Surveillance du dépôt en cron quotidien |
+| `2026-11-28-b` | 2026-11-28 | Ingestion des ressources pédagogiques (§6 sexies) : nouveau module `supervision` (PhDtoProfMentor — démarche 7 étapes du choix du directeur) ; section « Article de recherche vs article de revue (Editage / R. Aliani) » dans `publication`. Propagation : modes `supervision` et `directeur`. 5e et 4e sources affichées dans l'app désormais toutes digérées (5/5) ; UI regroupée en onglet unique |
 
 **Stamp « Provenance des savoirs »** (`specs/sceau-provenance-savoirs/`) : chaque génération du
 brouillon de chapitre et de l'assistant d'écriture émet un événement SSE `stamp` **en fin de flux,
@@ -278,6 +284,33 @@ recherche, vigilances affichées telles quelles.
 
 **Hors périmètre acté** : veille JORADP / connecteur (Option C — pas d'API publique stable,
 cycle dédié si demandé) ; injection dans les chapitres de thèse ou d'autres modes.
+
+## 6 sexies. Canal « Ressources pédagogiques » (2026-11-28-b, cycle ressources-pedagogiques-noyau)
+
+Les 5 ressources pédagogiques affichées dans l'application (offertes par le propriétaire) sont
+**toutes digérées** dans le noyau — leur valeur première est le savoir injectable, les images ne
+sont qu'une référence visuelle :
+
+| Ressource (image dans `public/resources/`) | Digestion | Modes nourris |
+|---|---|---|
+| Bien choisir son directeur (@PhDtoProfMentor) | **2026-11-28-b** — module `supervision` (démarche 7 étapes à portes logiques) | supervision, directeur |
+| Article de recherche vs revue (Editage / R. Aliani) | **2026-11-28-b** — section dans `publication` | directeur, abstract, peer-review, verification-sources, verification-publication |
+| Méthodes & méthodologie (UWA) | 2026-09-28 — module `methodology` | (consommateurs de `methodology`) |
+| Revue de littérature comme méthodologie (Snyder 2019) | 2026-10-03 — module `literature-review` | literature-review, revue-litterature |
+| Méthodes mixtes (Sandelowski 2000) | 2026-09-28 — module `methodology` | (consommateurs de `methodology`) |
+
+- **Fichiers de détail** : `knowledge-core/modules/choisir-directeur-these-phdtoprofmentor.md` et
+  `article-recherche-vs-revue-editage.md` (format des digests existants — détail + provenance +
+  transposition doctorale distincte du contenu de la source).
+- **UI (regroupement demandé par le propriétaire)** : la section « Ressources pédagogiques » du
+  tableau de bord est remplacée par un **onglet unique** du même nom (catégorie « Structure &
+  Planification ») — `src/modules/ressources/ressources-page.tsx`. Chaque carte porte un badge de
+  provenance (« Noyau : module X ») et un bandeau affiche « 5 / 5 ressources — version du noyau ».
+- **Version côté client** : la version du noyau est exposée par le module léger
+  `src/lib/ai/knowledge-core-version.ts` (réexportée par `knowledge-core.ts`) — l'UI lit la version
+  sans embarquer le socle.
+- **Budget** : full core 73 206 → 75 950 car. (~24 402 → ~25 317 tok, +915) sous le budget 26 000 ;
+  mode directeur 17 875 → 18 820 tok sous le cap 19 800 ; capteur vert (14 modules, 29 modes).
 
 ---
 

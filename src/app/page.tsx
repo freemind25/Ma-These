@@ -55,6 +55,7 @@ import { ExperimentationsPage } from "@/modules/experimentations/experimentation
 import { VeilleAcademiquePage } from "@/modules/veille-academique/veille-academique-page";
 import { SoutenancePage } from "@/modules/soutenance/soutenance-page";
 import { AtelierScholiaPage } from "@/modules/atelier-scholia/atelier-scholia-page";
+import { RessourcesPage } from "@/modules/ressources/ressources-page";
 import {
   SidebarProvider,
   SidebarInset,
@@ -160,6 +161,8 @@ function CurrentView() {
       return <SoutenancePage />;
     case "atelier-scholia":
       return <AtelierScholiaPage />;
+    case "ressources":
+      return <RessourcesPage />;
     default:
       return <DashboardPage />;
   }

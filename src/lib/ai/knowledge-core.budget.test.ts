@@ -27,8 +27,11 @@ import { join } from 'path'
 const CHARS_PER_TOKEN = 3
 // 2026-11-26 recalibration (ingestion v1.9.6 — archive 17 sources, dédup inter-modules,
 // compaction methodology) : 23,809 mesurés + ~9 %. Recalibrage précédent : 22,000 (20,123 + 10%).
+// 2026-11-28-b (ingestion ressources pédagogiques — module supervision + section Editage dans
+// publication) : 25,317 mesurés (75,950 car.) + ~2.7 %. Recalibrage précédent : 26,000 (24,402 + ~6.5%).
 const BUDGET_FULL_CORE_TOKENS = 26_000
 // 2026-11-26 : directeur = 17,875 mesurés + ~10.8 % (même ratio que le calibrage d'origine : 15,339 → 17,000).
+// 2026-11-28-b : directeur = 18,820 mesurés (56,461 car., +supervision) — cap conservé (marge ~5.2 %).
 const BUDGET_PER_MODE_TOKENS = 19_800
 const MAX_SINGLE_MODULE_TOKENS = 5_000  // methodology ~4,999 post-ingestion v1.9.6 (cap respecté)
 
@@ -39,6 +42,7 @@ const MODULE_NAME_MAP: Record<string, string> = {
   COHERENCE_MODULE: 'coherence',
   AUTO_EDITION_MODULE: 'auto-edition',
   PEER_REVIEW_MODULE: 'peer-review',
+  SUPERVISION_MODULE: 'supervision',
   METHODOLOGY_MODULE: 'methodology',
   WRITING_PROCESS_MODULE: 'writing-process',
   LITERATURE_REVIEW_MODULE: 'literature-review',
@@ -164,11 +168,11 @@ describe('Token Budget Assertions (permanent sensor)', () => {
     ).toBe(0)
   })
 
-  it('should have exactly 13 knowledge modules', () => {
+  it('should have exactly 14 knowledge modules', () => {
     expect(
       report.modules.length,
-      `Expected 13 modules, found ${report.modules.length}. Update test if changed.`
-    ).toBe(13)
+      `Expected 14 modules, found ${report.modules.length}. Update test if changed.`
+    ).toBe(14)
   })
 
   it('all modes should have at least one module (or be explicitly standalone)', () => {

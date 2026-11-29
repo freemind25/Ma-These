@@ -58,7 +58,7 @@ Au premier démarrage, le **Tableau de bord** affiche :
 - **« Actions rapides »** — 4 boutons : « Créer une thèse », « Assistant IA », « Références », « Carnet de recherche » ;
 - **« Démarrage rapide »** — le parcours en 5 étapes avec barre « Progression — N / 5 étapes » (chaque étape se coche automatiquement dès que l'action correspondante existe : thèse créée, chapitre planifié, mots rédigés, références importées, chapitre terminé) ;
 - **« Modules disponibles »** — 14 cartes d'accès direct ;
-- **« Ressources pédagogiques »** — 2 infographies doctorales cliquables (« Bien choisir son directeur de thèse », « Article de recherche vs article de revue »), ouvertes en plein format au clic.
+- **« Ressources pédagogiques »** — onglet dédié du menu latéral (catégorie « Structure & Planification », à côté de « Boîte doctorale ») regroupant les 5 ressources doctorales (« Bien choisir son directeur de thèse », « Article de recherche vs article de revue », guide UWA, fiche Snyder, fiche Sandelowski) : visionneur multi-pages au clic + badge « Noyau : module X » indiquant où le savoir de chaque ressource est digéré pour les modes IA. Le tableau de bord n'affiche plus ces infographies.
 
 > Le parcours conseillé est détaillé au §4. Règle d'or : **créez d'abord votre thèse** dans l'Éditeur — la plupart des modules (Cadrage, RAG, Exports, Feuille de route, Onglet Recherche…) s'attachent à la thèse active.
 

@@ -1,9 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { NextRequest } from "next/server";
+import { gatewayFetch } from "@/lib/ai/gateway-fetch";
 
-// Spy on global fetch
-const mockFetch = vi.fn();
-vi.stubGlobal("fetch", mockFetch);
+// ── Mock du transport ─────────────────────────────────────────────────
+// La route passe par gatewayFetch (node:https — v1.10.13) : le fetch
+// global n'est PLUS utilisé pour les URLs https, donc le stub global
+// d'origine n'interceptait plus rien (18 échecs). On mocke le module
+// gatewayFetch — les intents des tests restent identiques.
+vi.mock("@/lib/ai/gateway-fetch", () => ({
+  gatewayFetch: vi.fn(),
+}));
+
+// Typage volontairement malléable (Mock, pas vi.mocked) : les réponses
+// simulées sont des objets partiels (ok/json/text/status) — caster chacune
+// en Response complet alourdirait les 19 tests sans aucune valeur.
+const mockGatewayFetch = gatewayFetch as unknown as Mock;
 
 function createGetRequest(url: string): NextRequest {
   return new NextRequest(url, { method: "GET" });
@@ -32,7 +43,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return models from provider", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -55,7 +66,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should send Authorization header when apiKey is provided", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [] }),
     });
@@ -66,7 +77,8 @@ describe("GET /api/ai-models", () => {
     );
     await GET(req);
 
-    expect(mockFetch).toHaveBeenCalledWith(
+    expect(mockGatewayFetch).toHaveBeenCalledWith(
+      undefined,
       expect.any(String),
       expect.objectContaining({
         headers: expect.objectContaining({
@@ -77,7 +89,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should not send Authorization header when apiKey is missing", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [] }),
     });
@@ -88,12 +100,12 @@ describe("GET /api/ai-models", () => {
     );
     await GET(req);
 
-    const fetchCall = mockFetch.mock.calls[0];
-    expect(fetchCall[1].headers).not.toHaveProperty("Authorization");
+    const fetchCall = mockGatewayFetch.mock.calls[0];
+    expect(fetchCall[2].headers).not.toHaveProperty("Authorization");
   });
 
   it("should append /models to baseUrl", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [] }),
     });
@@ -102,14 +114,15 @@ describe("GET /api/ai-models", () => {
     const req = createGetRequest("http://localhost:3000/api/ai-models?baseUrl=https://api.openai.com/v1");
     await GET(req);
 
-    expect(mockFetch).toHaveBeenCalledWith(
+    expect(mockGatewayFetch).toHaveBeenCalledWith(
+      undefined,
       "https://api.openai.com/v1/models",
       expect.anything()
     );
   });
 
   it("should strip trailing slashes from baseUrl", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [] }),
     });
@@ -118,14 +131,15 @@ describe("GET /api/ai-models", () => {
     const req = createGetRequest("http://localhost:3000/api/ai-models?baseUrl=https://api.openai.com/v1/");
     await GET(req);
 
-    expect(mockFetch).toHaveBeenCalledWith(
+    expect(mockGatewayFetch).toHaveBeenCalledWith(
+      undefined,
       "https://api.openai.com/v1/models",
       expect.anything()
     );
   });
 
   it("should sort utility models (embeddings, moderation) to the end", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -150,7 +164,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should put top-tier models first in priority order", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -174,7 +188,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return empty models with message when only utility models exist", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -197,7 +211,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return models even when only utility models exist (all models included)", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -217,7 +231,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return 502 when fetch fails with 401", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: false,
       status: 401,
       text: () => Promise.resolve(JSON.stringify({ error: { type: "invalid_api_key", message: "Invalid API key" } })),
@@ -235,7 +249,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return 502 with parsed JSON error message", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: false,
       status: 400,
       text: () =>
@@ -252,7 +266,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return 502 with error.message from nested error format", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: false,
       status: 400,
       text: () =>
@@ -271,7 +285,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return 500 when fetch throws an error", async () => {
-    mockFetch.mockRejectedValue(new Error("Network failure"));
+    mockGatewayFetch.mockRejectedValue(new Error("Network failure"));
 
     const GET = await getGET();
     const req = createGetRequest("http://localhost:3000/api/ai-models?baseUrl=https://api.openai.com/v1");
@@ -283,7 +297,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should return cached result on second request (same cache key)", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -300,17 +314,17 @@ describe("GET /api/ai-models", () => {
     const res1 = await GET(req);
     const data1 = await res1.json();
     expect(data1.cached).toBe(false);
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockGatewayFetch).toHaveBeenCalledTimes(1);
 
     // Second request (should be cached)
     const res2 = await GET(req);
     const data2 = await res2.json();
     expect(data2.cached).toBe(true);
-    expect(mockFetch).toHaveBeenCalledTimes(1); // No additional fetch
+    expect(mockGatewayFetch).toHaveBeenCalledTimes(1); // No additional fetch
   });
 
   it("should use different cache keys for auth vs public", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -329,11 +343,11 @@ describe("GET /api/ai-models", () => {
     await GET(req1);
     await GET(req2);
 
-    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockGatewayFetch).toHaveBeenCalledTimes(2);
   });
 
   it("should handle empty data array from provider", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [] }),
     });
@@ -350,7 +364,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should handle models without object field (include them)", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -367,7 +381,7 @@ describe("GET /api/ai-models", () => {
   });
 
   it("should use AbortSignal.timeout for the request", async () => {
-    mockFetch.mockResolvedValue({
+    mockGatewayFetch.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [] }),
     });
@@ -376,8 +390,8 @@ describe("GET /api/ai-models", () => {
     const req = createGetRequest("http://localhost:3000/api/ai-models?baseUrl=https://api.openai.com/v1");
     await GET(req);
 
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    const fetchOptions = mockFetch.mock.calls[0][1];
+    expect(mockGatewayFetch).toHaveBeenCalledTimes(1);
+    const fetchOptions = mockGatewayFetch.mock.calls[0][2];
     expect(fetchOptions).toBeDefined();
     expect(fetchOptions.signal).toBeDefined();
   });

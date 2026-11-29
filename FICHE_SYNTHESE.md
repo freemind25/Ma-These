@@ -359,3 +359,23 @@ Tenue à jour à la fin de chaque session (protocole SDD — `skills/sdd-thesisf
 **Honnêteté consignée** : la fixture bitmap synthétique (police 5×7 maison) n'est reconnue qu'à ~71 % (« OCE TEST 12354 ») — hors domaine LSTM ; la chaîne est prouvée, la précision sur scans réels relève de la recette propriétaire (relecture humaine exigée par design). RSS post-OCR stabilisé non cumulatif (~2,2 Go, retour 1,9 Go) — aucun kill OOM pendant le cycle.
 
 **Points ouverts** : recette propriétaire du cycle (cases tasks.md) ; emballage Tauri de `vendor/tessdata` (cycle build-desktop) ; précision OCR à juger sur un scan réel du propriétaire.
+
+## Session du 2026-11-28 — Cycle « ressources-pedagogiques-noyau » (ingestion 5/5 + onglet unique, CONVERGÉ révisable)
+
+**Déclencheur** : propriétaire (IM) — « en bas de la page d'accueil et dans la rubrique "Ressources pédagogiques" des infographies sont affichées au lieu d'être pris par le protocole d'ingestion des connaissance ! […] si jamais l'idée de les garder est nécessaire, pourquoi ne pas les regrouper dans un seul anglet !? à étudier ».
+
+**Constat factuel** : 3/5 ressources pédagogiques déjà digérées (Snyder → `literature-review`, Sandelowski + UWA → `methodology`) ; **2 absentes du protocole** (PhDtoProfMentor « Bien choisir son directeur », Editage « Article vs revue ») — affichées comme images en fin de dashboard.
+
+**Décisions d'étude** (option « à étudier » tranchée) : regroupement en **un onglet unique** (catégorie Structure & Planification, à côté de Boîte doctorale) avec bandeau d'ingestion et badge de provenance par ressource ; version du noyau suffixée **`2026-11-28-b`** (2 ingestions le même jour).
+
+**Livré** (delta non commité, livraison git sur demande) :
+- **Noyau** : 14e module `supervision` (démarche 7 étapes à portes logiques du choix du directeur + transpositions doctorales) ; section « Article de recherche vs article de revue (Editage) » dans `publication` ; header 26 → 28 sources ; 2 fichiers de détail `.md` ; version exposée via le module léger `knowledge-core-version.ts` (réexport — UI sans socle). `methodology` non touché (au cap).
+- **Propagation** : modes `supervision` et `directeur` nourris (ligne d'aiguillage étendue ENCADREMENT) ; mode tiers (grammaire) et patterns DAS byte-identiques (vérifié).
+- **Budget** : full core 75 950 car. ≈ 25 317/26 000 tok (+915) ; directeur 18 820/19 800 ; capteur mis à jour 13 → 14 modules — **7/7 vert**.
+- **UI** : `ResourcesSection` supprimée du dashboard (composant retiré du dépôt) ; onglet unique `src/modules/ressources/ressources-page.tsx` (visionneur multi-pages conservé) ; `GraduationCap` ajouté à `ICON_MAP` (corrige au passage l'icône manquante de `theses-en-ligne`) ; docs README/NOTICE/NOTE-PRESENTATION alignés.
+
+**Preuves** (`specs/ressources-pedagogiques-noyau/preuves.md`) : mesures capteur avant/après, propagation fonctionnelle 8/8, tests du périmètre 56/56 verts, lint 0 erreur, navigateur : dashboard sans infographies (eval + capture), onglet rendu (5 cartes, 5 badges, version), pager multi-pages 1/2 → 2/2, mobile 390 px 1 colonne, console 0 erreur, dev.log propre. Captures `test-snapshots/ressources-*.png`.
+
+**Honnêteté consignée (mise à jour cycle TESTS-FIX-20261129-W)** : les **35 échecs préexistants dans 5 fichiers** signalés à ce cycle (`ai-models` 18, `ai-test` 12, `chapters/[id]` 2, `text-prediction` 1, `ai-types` 2 — dérive providers/modèles et tests d'environnement) sont **corrigés sur ordre du propriétaire** : tests alignés sur les évolutions applicatives documentées (gatewayFetch v1.10.13, codecraftapi f7c0b4b, z-ai/glm-5.2 b1c8021, maxTokens 200, mapping C2-E2/dbErrorResponse) — aucun fichier applicatif touché. Suite complète 1 671/1 671 verts ; lint 0 erreur ; tsc baseline (108) intacte ; le réseau réel (api.openai.com) est éliminé de la suite. Détail : worklog cycle W.
+
+**Points ouverts** : recette propriétaire du cycle (cases tasks.md à cocher après acceptation) ; livraison git du delta cumulé (Scholia + DAS + ce cycle + correction W) — commit local effectué, push Ma-These en attente de jeton (credentials effacés par le reset environnement, récurrence worklog 2218/2240).

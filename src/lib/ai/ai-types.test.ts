@@ -54,8 +54,11 @@ describe("PROVIDER_MODELS", () => {
     }
   });
 
-  it("zai has ['default']", () => {
-    expect(PROVIDER_MODELS.zai).toEqual(["default"]);
+  it("zai has the SDK default slug and the explicit free slug", () => {
+    // "default" : slug SDK historique ; "z-ai/glm-5.2" : slug gratuit explicite
+    // ajouté au commit b1c8021 (le SDK retente automatiquement avec le slug
+    // suggéré sur 404).
+    expect(PROVIDER_MODELS.zai).toEqual(["default", "z-ai/glm-5.2"]);
   });
 
   it("openai has expected gpt and o-series models", () => {
@@ -117,8 +120,14 @@ describe("DYNAMIC_MODEL_PROVIDERS", () => {
     expect(DYNAMIC_MODEL_PROVIDERS).not.toContain("anthropic");
   });
 
-  it("has exactly 20 providers", () => {
-    expect(DYNAMIC_MODEL_PROVIDERS).toHaveLength(20);
+  // Compte figé aligné sur le catalogue (précédent e6eeb82 : 18 → 20) —
+  // codecraftapi ajouté au commit f7c0b4b → 21.
+  it("has exactly 21 providers", () => {
+    expect(DYNAMIC_MODEL_PROVIDERS).toHaveLength(21);
+  });
+
+  it("has unique entries", () => {
+    expect(new Set(DYNAMIC_MODEL_PROVIDERS).size).toBe(DYNAMIC_MODEL_PROVIDERS.length);
   });
 });
 

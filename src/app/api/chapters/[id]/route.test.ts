@@ -254,10 +254,16 @@ describe("PUT /api/chapters/[id] > validation guards (no db needed)", () => {
     expect(data.details).toBeDefined();
   });
 
-  it("returns 500 for valid data (db error, no mock) — confirms validation passed", async () => {
+  it("returns a mapped db error for valid data (no mock) — confirms validation passed", async () => {
     // This test proves that valid auto-save data passes Zod validation
-    // and reaches the db call. Without a mock, db.chapter.update throws
-    // and we get a 500, which confirms validation succeeded.
+    // and reaches the db call. Without a mock, the REAL (jetable) database
+    // layer is hit — l'issue exacte dépend de l'environnement :
+    //  - sous vitest : DATABASE_URL forcée vers la base jetable (isolation
+    //    propriétaire 2026-10-14) → PrismaClientInitializationError → 503 DB_INIT ;
+    //  - contre une base existante sans chapitre "ch-1" (ids cuid réels) :
+    //    P2025 → 404.
+    // Dans les deux cas : PAS de 400 (validation passée) et erreur db
+    // correctement mappée par dbErrorResponse (C2-E2) — plus de 500 générique.
     const res = await PUT(
       makeRequest({
         content: "<p>Auto-saved content</p>",
@@ -267,9 +273,12 @@ describe("PUT /api/chapters/[id] > validation guards (no db needed)", () => {
       { params: makeParams() },
     );
 
-    // NOT 400 (validation passed) — gets to db → 500
+    // NOT 400 (validation passed) — atteint la couche db
     expect(res.status).not.toBe(400);
-    expect(res.status).toBe(500);
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    const data = await res.json();
+    expect(data.error).toBeDefined();
+    expect(data.code).toBeDefined(); // DB_INIT ou P2025 — mappé par C2-E2
   });
 
   it("returns 500 for valid title update (confirms validation passed)", async () => {
@@ -296,13 +305,15 @@ describe("PUT /api/chapters/[id] > validation guards (no db needed)", () => {
     expect(res.status).not.toBe(400);
   });
 
-  it("500 response body includes error field", async () => {
+  it("mapped db error body includes error and code fields", async () => {
     const res = await PUT(
       makeRequest({ title: "Test" }),
       { params: makeParams() },
     );
     const data = await res.json();
-    expect(res.status).toBe(500);
+    expect(res.status).not.toBe(400);
+    expect(res.status).toBeGreaterThanOrEqual(400);
     expect(data.error).toBeDefined();
+    expect(data.code).toBeDefined(); // DB_INIT (vitest) ou P2025 (base vide)
   });
 });

@@ -39,7 +39,6 @@ import {
   Library,
 } from "lucide-react";
 
-import { ResourcesSection } from "./resources-section";
 import { CreateThesisDialog } from "@/modules/editor/components/create-thesis-dialog";
 
 // ═══ Stats types ═══
@@ -368,9 +367,6 @@ export function DashboardPage() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Ressources pédagogiques */}
-      <ResourcesSection />
 
       {/* C-2 : dialogue de création de thèse (contrôlé par le dashboard) */}
       <CreateThesisDialog open={createOpen} onOpenChange={setCreateOpen} />

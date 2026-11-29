@@ -4046,3 +4046,36 @@ Work Log:
 
 Stage Summary:
 - Delta T livré sur Ma-These en fast-forward (735383b..bfce610) avec reconstruction de la partie sandbox ; main propriétaire intacte ; jeton réinstallé en triple stockage ; fichier en clair purgé. Restes : delta de cette trace (U) à pousser à la prochaine livraison ; surveillance DAS active (job 553631).
+
+---
+Task ID: RESS-PEDAGO-20261128-V
+Agent: orchestrateur
+
+Task: Carence signalée par le propriétaire — les infographies « Ressources pédagogiques » (bas du tableau de bord) affichées au lieu de passer par le protocole d'ingestion des connaissances ; regrouper en un seul onglet si conservation nécessaire (« à étudier »).
+
+Work Log:
+- ÉTAT DES LIEUX : 5 ressources affichées en fin de dashboard (resources-section.tsx) ; 3/5 déjà digérées dans le noyau (Snyder → literature-review, Sandelowski + UWA → methodology) ; 2 absentes du protocole (« Bien choisir son directeur » @PhDtoProfMentor, « Article de recherche vs revue » Editage/R. Aliani). Extraction du savoir des 2 images par lecture directe.
+- INGESTION (version noyau 2026-11-28-b) : 14e module `supervision` — démarche 7 étapes à portes logiques (échec → retour étape précédente), + transpositions doctorales (demande de direction rédigée APRÈS la démarche ; diagnostic de relation difficile par étape) ; section « Article de recherche vs article de revue (Editage) » dans `publication` (primaire 3 000-6 000 mots vs secondaire 8 000-10 000, garde-fou anti-mauvais format). Header socle 26 → 28 sources. Fichiers de détail .md : choisir-directeur-these-phdtoprofmentor.md, article-recherche-vs-revue-editage.md. METHODOLOGY NON TOUCHÉ (au cap 4 999/5 000).
+- PROPAGATION : mode `supervision` (+module supervision) ; mode `directeur` (+module supervision, ligne d'aiguillage étendue ENCADREMENT). Vérifié fonctionnellement : 2 modes nourris ; mode tiers (grammaire) inchangé ; patterns DAS intacts.
+- BUDGET (capteur) : full core 73 206 → 75 950 car. (~24 402 → ~25 317 tok, +915) < 26 000 ; mode directeur 17 875 → 18 820 tok < 19 800 ; supervision 510 tok ; methodology reste le plus grand. Capteur mis à jour 13 → 14 modules : 7/7 vert. Version exposée côté client via knowledge-core-version.ts (module léger, réexporté — UI sans socle).
+- UI (onglet unique, décision d'étude) : ResourcesSection retirée du dashboard et supprimée ; nouvelle vue `ressources` (catégorie Structure & Planification, à côté de Boîte doctorale) — src/modules/ressources/ressources-page.tsx : bandeau « Savoir intégré au noyau : 5/5 — Version du noyau 2026-11-28-b », badge provenance par carte (« Noyau : module supervision/publication/methodology/literature-review »), visionneur multi-pages + pager conservés, grille 1/2 colonnes responsive. GraduationCap ajouté à ICON_MAP (corrige au passage l'icône manquante de theses-en-ligne, effet de bord documenté au plan).
+- VALIDATION : capteur 7/7 ; lint 0 erreur ; grep zéro référence résiduelle à ResourcesSection ; dev.log « Compiled in 1352ms », HTTP 200 ; vérification navigateur et captures (voir specs/ressources-pedagogiques-noyau/preuves.md).
+
+Stage Summary:
+- Carence traitée : les 5 ressources pédagogiques sont désormais 5/5 digérées dans le noyau (version 2026-11-28-b, 14 modules, capteur vert) avec traçabilité de provenance ; l'affichage est regroupé dans un unique onglet « Ressources pédagogiques » hors de la page d'accueil. Budget sain, modes tiers byte-identiques. Restes : recette du propriétaire ; livraison git sur demande.
+
+---
+Task ID: TESTS-FIX-20261129-W
+Agent: orchestrateur
+
+Task: Ordre du propriétaire — corriger les 35 échecs préexistants dans 5 fichiers de tests (providers/modèles IA, routes tiers) puis livrer le commit cumulé (Scholia + DAS + ce cycle) vers Ma-These.
+
+Work Log:
+- REPRODUCTION : suite complète 79 fichiers / 1 670 tests → 35 échecs dans exactement 5 fichiers : ai-models (18/19), ai-test (12/23), chapters/[id] (2/33), text-prediction (1/18), ai-types (2/39) — conforme à la consignation du cycle RESS-PEDAGO-V.
+- CAUSES RACINES (5, toutes prouvées par git log) : (1) ai-types : évolutions intentionnelles du catalogue non propagées au test figé — zai ["default","z-ai/glm-5.2"] (b1c8021, slug gratuit + retry 404) et provider codecraftapi (f7c0b4b, dynamique 20→21) ; précédent e6eeb82 (18→20) réappliqué, +1 test d'invariant (unicité). (2+3) ai-models + ai-test : les routes passent par gatewayFetch (node:https, v1.10.13) — les tests espionnaient encore le fetch global et n'interceptaient plus rien ; aggravant mesuré : les tests « verts » par coïncidence frappaient RÉELLEMENT api.openai.com (réseau sortant dans la suite). Correctif : mock du module gatewayFetch (convention vi.mock), intents inchangés, assertions réalignées sur la signature 3 args (provider, url, init). (4) text-prediction : maxTokens 120→200 + timeoutMs 15 s + 0 retry (f7c0b4b, commenté « échouer vite ») — assertion alignée. (5) chapters/[id] : les 2 tests « no mock » attendaient le 500 générique d'AVANT C2-E2 ; depuis, dbErrorResponse mappe les erreurs Prisma (sous vitest : DB_INIT→503 car base jetable d'isolation propriétaire 2026-10-14 jamais créée ; contre base existante : P2025→404, ids cuid réels ⇒ « ch-1 » n'existe jamais). Assertions réalignées sur l'invariant durable (pas de 400 = validation passée ; erreur+code mappés), déterministe dans les deux environnements.
+- CORRECTIONS : 5 fichiers de TESTS uniquement — zéro fichier applicatif touché (routes et catalogue = source de vérité, évolutions documentées par leurs commits). Mocks typés `Mock` (pas vi.mocked) pour ne pas dériver la baseline tsc.
+- VALIDATION : 5/5 fichiers verts (133/133) ; suite complète 79/79 fichiers / 1 671/1 671 tests verts (18,6 s) ; lint 0 erreur ; tsc total 108 = baseline préexistante exacte (0 nouvelle erreur) ; serveur HTTP 200, dev.log propre.
+- LIVRAISON : commit local du delta cumulé effectué (Scholia + DAS/RESS-PEDAGO + correction W). PUSH BLOQUÉ — comportement documenté : credentials GitHub effacés par le reset environnement (/home/z/.gh-askpass.sh ABSENT — récurrence worklog 2218/2240 ; .env réduit à DATABASE_URL ; .env.local vide ; aucun credential résident : ~/.ssh ~/.netrc ~/.git-credentials gh CLI tous absents ; GIT_TERMINAL_PROMPT=0 git ls-remote origin → « could not read Username »). Push NON tenté en aveugle (protocole). Commande prête dès jeton fourni : `git push https://<token>@github.com/freemind25/Ma-These.git main:import-thesisframe-2026-11-26` (fast-forward uniquement, jamais force ; main propriétaire 3e3acb6d intouchée). NB : divergence de lignée possible après réécritures sandbox (protocole plumbing du cycle U à réappliquer si non-FF).
+
+Stage Summary:
+- Les 35 échecs préexistants sont corrigés à la racine — tests alignés sur les évolutions applicatives documentées (gatewayFetch, codecraftapi, glm-5.2, maxTokens 200, mapping C2-E2) : 1 671/1 671 verts, lint 0, tsc baseline intacte, réseau réel éliminé de la suite. Aucun fichier applicatif modifié. Delta cumulé commité localement ; push Ma-These en attente de jeton (credentials effacés par l'environnement, récurrence connue).
