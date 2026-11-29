@@ -4123,3 +4123,19 @@ Work Log:
 
 Stage Summary:
 - Récupération complète après second reset : jeton reinstalle (triple stockage), main locale réalignée sur le tip livré d5c027b avec zéro dérive de contenu (diff vide), suite verte 1 671/1 671, services redémarrés. La livraison du commit cumulé (Scholia + DAS + cycles V/W) demeure sur GitHub, inchangée.
+
+---
+Task ID: RECETTE-RESS-20261129-Y
+Agent: orchestrateur
+
+Task: Proposition « option B » acceptée par le propriétaire (« OK ») — exécuter la recette de la fonctionnalité Ressources pédagogiques en lecture seule (zéro code touché), selon les CA de la spec cycle V.
+
+Work Log:
+- PROTOCOLE : navigateur automatisé (agent-browser) contre le serveur de dev local + capteurs existants ; étape IA proposée remplacée par la vérification déterministe de construction de prompt — conforme à la définition du CA-1.3 (« quand un prompt est construit, alors il contient le savoir digéré ») ; zéro modification de code, zéro appel IA.
+- RÉSULTAT : 7/7 PASS — CA-2.1 (dashboard sans infographies, seul l'item de menu existe) ; CA-2.2 (bandeau 5/5 + version 2026-11-28-b + 5 cartes exactes ; visionneur multi-pages 1/2 → 2/2 avec Page précédente/suivante) ; CA-2.3 (5 badges « Noyau : module supervision/publication/methodology ×2/literature-review ») ; CA-2.4 (1 colonne à 390×844, 2 colonnes à 1280×800) ; non-régression (Boîte doctorale + Tableau de bord rouverts sans erreur) ; CA-1.3 (prompt supervision 6 557 car. et directeur 56 520 car. contiennent le savoir digéré) ; CA-1.2 (capteur 7/7 vert, 14 modules / 29 modes, version client 2026-11-28-b).
+- CAPTURES : 6 fichiers test-snapshots/recette-r*.png (dashboard, onglet, visionneur p1/p2, mobile 390, desktop 2 col).
+- RAPPORT : specs/ressources-pedagogiques-noyau/recette-proprietaire-20261129.md (une page, table PASS/FAIL mappée sur les CA).
+- INCIDENT ABSORBÉ : second reset environnement de la journée (credentials + refs locales) détecté puis récupéré avant la recette (RESTAUR-X) — sans effet sur la recette ; branche locale = tip livré.
+
+Stage Summary:
+- Recette de la fonctionnalité Ressources pédagogiques exécutée en lecture seule : 7/7 PASS, aucun écart bloquant, zéro code modifié. Rapport + captures livrés dans le dépôt ; le volet « essai vécu » du comportement IA reste au propriétaire.
