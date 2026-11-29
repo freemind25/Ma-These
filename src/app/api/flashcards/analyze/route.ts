@@ -25,6 +25,8 @@ const analyzeSchema = z.object({
   folder: z.string().max(120).optional(),
   save: z.boolean().optional().default(false),
   enrich: z.boolean().optional().default(false),
+  sourceFormat: z.string().max(24).optional(), // pdf, docx, pptx, tex, html, md, txt, url, bib, ris…
+  sourceUrl: z.string().max(2_048).optional(),
   options: z
     .object({
       readingStyle: z
@@ -80,7 +82,10 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Moteur local déterministe ───────────────────────────────
-    const flashcard = generateScholarcyFlashcard(sourceText, options, folder);
+    const flashcard = generateScholarcyFlashcard(sourceText, options, folder, {
+      sourceFormat: validated.sourceFormat ?? (validated.importedDocId ? "imported" : "md"),
+      sourceUrl: validated.sourceUrl,
+    });
     const compiledPrompt = compileScholarcyLlmPrompt(sourceText, options);
 
     // ── Enrichissement LLM optionnel (résumé calibré) ───────────
@@ -131,7 +136,7 @@ export async function POST(request: NextRequest) {
           qualityScore: flashcard.qualityScore,
           engineUsed: flashcard.engineUsed,
           options,
-          analysis: flashcard,
+          analysis: flashcard as unknown as Record<string, unknown>,
         }),
         select: { id: true },
       });

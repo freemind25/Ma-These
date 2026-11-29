@@ -1,9 +1,11 @@
 // ═══════════════════════════════════════════════════════════════
 // Flashcards Scholarcy — Moteur NLP local déterministe
 // Port clean-room 1:1 du moteur scholarcy (source externe fournie
-// par le propriétaire) : segmentation IMRaD, salience TF, Spotlight,
-// concepts Wikipédia, analyse comparative, qualité /100, résumés
-// calibrés. Zéro appel réseau, zéro juge LLM.
+// par le propriétaire, v1 2026-11-29, mise à jour v2 le 29/11) :
+// segmentation IMRaD, salience TF, Spotlight, concepts Wikipédia,
+// analyse comparative, qualité /100 à 8 signaux + plan d'étude,
+// cartes Q/R révision active, comparateur transversal. Zéro appel
+// réseau, zéro juge LLM. cf. specs/flashcards-scholarcy/spec.md
 // ═══════════════════════════════════════════════════════════════
 
 import {
@@ -13,12 +15,15 @@ import {
   ExtractedReference,
   ExtractedTableOrFigure,
   HighlightCategory,
+  HighlightEntry,
   KeyConceptItem,
   ResearchQualitySignal,
   ScholarcyAnalyzeOptions,
   ScholarcyFlashcard,
   SpotlightItem,
   StructuredSectionSummary,
+  StudyComparisonReport,
+  StudyQaCard,
 } from './types';
 import { detectLanguage, tokenizeWords } from './text-utils';
 
@@ -30,7 +35,7 @@ const FR_STOPWORDS = new Set([
   'est', 'sont', 'était', 'étaient', 'été', 'être', 'avoir', 'ont', 'a', 'avait', 'peut', 'peuvent',
   'plus', 'moins', 'très', 'tout', 'tous', 'toute', 'toutes', 'aussi', 'ainsi', 'mais', 'donc',
   'car', 'comme', 'alors', 'afin', 'selon', 'lors', 'fait', 'mise', 'mode', 'deux', 'trois',
-  'entre', 'chaque', 'plusieurs', 'encore', 'cependant', 'toutefois', 'malgré', 'notamment',
+  'chaque', 'plusieurs', 'encore', 'cependant', 'toutefois', 'malgré', 'notamment',
   'étude', 'article', 'travaux', 'auteurs', 'résultats', 'méthode', 'données', 'texte', 'textes',
 ]);
 
@@ -102,7 +107,7 @@ function extractDocumentMetadata(
   let title = lang === 'fr' ? 'Document scientifique analysé' : 'Analyzed Research Document';
   if (lines.length > 0) {
     const first = lines[0].replace(/^#{1,4}\s*/, '').trim();
-    if (first.length >= 8 && first.length <= 200) {
+    if (first.length >= 6 && first.length <= 200) {
       title = first;
     } else if (first.length > 200) {
       title = first.slice(0, 140).trim() + '…';
@@ -123,7 +128,6 @@ function extractDocumentMetadata(
     }
   }
 
-  // Recherche d'année de repli dans les 6 premières lignes
   if (!lines.slice(0, 6).some((l) => /^(?:auteurs?|authors?)/i.test(l))) {
     const yrMatch = lines.slice(0, 6).join(' ').match(/\b(20[0-2]\d|19[89]\d)\b/);
     if (yrMatch) year = yrMatch[0];
@@ -160,7 +164,6 @@ function parseDocumentSections(sourceText: string, lang: 'fr' | 'en'): RawSectio
     const line = lines[i];
     const trimmed = line.trim();
 
-    // Titre H1 et ligne auteurs exclus des sections de corps
     if (i === 0 && /^#\s+/.test(trimmed)) {
       runningOffset += line.length + 1;
       currentStartOffset = runningOffset;
@@ -215,7 +218,6 @@ function indexSentencesWithOffsets(
     if (sec.canonicalType === 'references') continue;
     const canonicalType: StructuredSectionSummary['canonicalType'] = sec.canonicalType;
 
-    // Retire les lignes de tableaux Markdown pour extraire la prose
     const proseLines = sec.content
       .split('\n')
       .filter((l) => {
@@ -226,7 +228,6 @@ function indexSentencesWithOffsets(
       })
       .join('\n');
 
-    // Découpage de phrases protégeant décimales (91,4), et al., Fig., p., e.g.
     const rawPieces: string[] = [];
     const paras = proseLines.split(/\n{2,}/);
     for (const para of paras) {
@@ -239,13 +240,12 @@ function indexSentencesWithOffsets(
       const parts = protectedPara
         .split(/(?<=[.!?])\s+(?=[A-ZÀ-ÖØ-Ý0-9«"(])/)
         .map((s) => s.replace(/§DOT§/g, '.').trim())
-        .filter((s) => s.length >= 18);
+        .filter((s) => s.length >= 16);
 
       rawPieces.push(...parts);
     }
 
     rawPieces.forEach((sent, idx) => {
-      // Offset caractère exact dans sourceText
       let pos = sourceText.indexOf(sent, Math.max(0, sec.contentOffset - 20));
       if (pos === -1) {
         pos = sourceText.indexOf(sent.slice(0, Math.min(35, sent.length)), globalSearchCursor);
@@ -277,8 +277,7 @@ function buildWordFrequencies(sentences: IndexedSentence[], lang: 'fr' | 'en'): 
   const freq = new Map<string, number>();
 
   for (const s of sentences) {
-    const words = tokenizeWords(s.text);
-    for (const w of words) {
+    for (const w of tokenizeWords(s.text)) {
       if (w.length < 4 || stop.has(w) || /^\d+$/.test(w)) continue;
       freq.set(w, (freq.get(w) ?? 0) + 1);
     }
@@ -293,7 +292,7 @@ function scoreSentenceSalience(
   lang: 'fr' | 'en'
 ): number {
   const words = tokenizeWords(s.text);
-  if (words.length < 6) return 0;
+  if (words.length < 5) return 0;
 
   let tfSum = 0;
   for (const w of words) {
@@ -301,20 +300,16 @@ function scoreSentenceSalience(
   }
   let score = tfSum / Math.sqrt(words.length + 1);
 
-  // Poids positionnel : première/dernière phrase de section = forte densité académique
   if (s.indexInSection === 0) score *= 1.28;
   else if (s.indexInSection === s.totalInSection - 1) score *= 1.12;
 
-  // Poids de section
   if (s.canonicalType === 'abstract' || s.canonicalType === 'results') score *= 1.25;
   if (s.canonicalType === 'limitations' || s.canonicalType === 'conclusion') score *= 1.15;
 
-  // Bonus preuve quantitative (p <, %, F1, AUC, n =, +24%)
   if (/(?:\d+[.,]?\d*\s*%|\bp\s*[<≤]\s*0[.,]\d+|\bn\s*=\s*\d+|\b(?:F1|AUC|RMSE|BLEU)\b)/i.test(s.text)) {
     score += 3.2;
   }
 
-  // Bonus marqueurs discursifs académiques
   const cueRegex =
     lang === 'fr'
       ? /\b(?:propose|contribution|démontre|montrent|indiquent|surpasse|confirme|contrairement|limite|protocole|atteint|réduit)\b/i
@@ -323,7 +318,6 @@ function scoreSentenceSalience(
     score += 2.6;
   }
 
-  // Thèmes prioritaires ("Specific topics" Scholarcy)
   if (focusTopics.length > 0) {
     const lower = s.text.toLowerCase();
     for (const topic of focusTopics) {
@@ -334,7 +328,6 @@ function scoreSentenceSalience(
     }
   }
 
-  // Pénalise les lignes de légende brute parmi les highlights narratifs
   if (/^(?:table|tableau|figure|fig\.)\s*\d+\s*[:—-]/i.test(s.text)) {
     score *= 0.35;
   }
@@ -348,7 +341,6 @@ function classifySpotlightSentence(
 ): { category: HighlightCategory; cue: string } | null {
   const t = s.text;
 
-  // 1. Limitation
   const limRe =
     lang === 'fr'
       ? /\b(limite(?:s)?|restreint|ne porte que|exclusivement|travaux futurs|nécessitera|biais|faiblesse|manque)\b/i
@@ -358,7 +350,6 @@ function classifySpotlightSentence(
     return { category: 'limitation', cue: limM ? limM[0] : 'Section Limites' };
   }
 
-  // 2. Comparaison avec travaux antérieurs
   const compRe =
     lang === 'fr'
       ? /\b(contrairement à|confirment?|prolongent?|s'appuient? sur|surpasse|par rapport à|en accord avec|à la différence de)\b/i
@@ -368,7 +359,6 @@ function classifySpotlightSentence(
     return { category: 'comparison', cue: compM[0] };
   }
 
-  // 3. Contribution / Nouveauté
   const contribRe =
     lang === 'fr'
       ? /\b(principale contribution|cette étude propose|nous proposons|cadre hybride|notre contribution|propose un)\b/i
@@ -378,7 +368,6 @@ function classifySpotlightSentence(
     return { category: 'contribution', cue: contribM[0] };
   }
 
-  // 4. Résultat / preuve quantitative
   const findRe =
     lang === 'fr'
       ? /\b(démontrent?|indiquent|atteint|réduit|progression|meilleur score|brise|maintenant une fidélité|p\s*[<≤]\s*0)\b/i
@@ -388,7 +377,6 @@ function classifySpotlightSentence(
     return { category: 'finding', cue: findM ? findM[0] : 'Résultat clé' };
   }
 
-  // 5. Méthode / échantillon
   const methRe =
     lang === 'fr'
       ? /\b(protocole|jeu de données|corpus|cohorte|n\s*=\s*\d|double aveugle|participants|évalués?)\b/i
@@ -410,7 +398,6 @@ function extractKeyConcepts(
   const wikiHost = lang === 'fr' ? 'https://fr.wikipedia.org/wiki/' : 'https://en.wikipedia.org/wiki/';
   const stop = lang === 'fr' ? FR_STOPWORDS : EN_STOPWORDS;
 
-  // 1. Définitions d'acronymes entre parenthèses haute précision : "Retrieval-Augmented Generation (RAG)"
   const acronymRegex = /\b([A-ZÀ-ÖØ-Ýa-zà-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ\-'\s]{4,48})\s*\(([A-Z]{2,7})\)/g;
   let m: RegExpExecArray | null;
   while ((m = acronymRegex.exec(sourceText)) !== null) {
@@ -427,7 +414,6 @@ function extractKeyConcepts(
     });
   }
 
-  // 2. Bigrammes techniques et unigrammes de domaine à haute fréquence
   const bigramFreq = new Map<string, number>();
   const unigramFreq = new Map<string, number>();
 
@@ -456,21 +442,11 @@ function extractKeyConcepts(
     }
   }
 
-  const topBigrams = [...bigramFreq.entries()]
-    .filter(([, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6);
-
-  for (const [bg, count] of topBigrams) {
+  for (const [bg, count] of [...bigramFreq.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 6)) {
     if (concepts.size >= 10) break;
-    const alreadyCovered = [...concepts.values()].some((c) =>
-      c.term.toLowerCase().includes(bg)
-    );
-    if (alreadyCovered) continue;
-
-    const contextSentence =
-      sentences.find((s) => s.text.toLowerCase().includes(bg))?.text ?? '';
-    const titleCase = bg.replace(/(^|\s)(\p{L})/gu, (_, sp: string, ch: string) => sp + ch.toUpperCase());
+    if ([...concepts.values()].some((c) => c.term.toLowerCase().includes(bg))) continue;
+    const contextSentence = sentences.find((s) => s.text.toLowerCase().includes(bg))?.text ?? '';
+    const titleCase = bg.replace(/(^|\s)(\p{L})/gu, (_, sp, ch) => sp + ch.toUpperCase());
     concepts.set(bg, {
       term: titleCase,
       frequency: count,
@@ -483,27 +459,16 @@ function extractKeyConcepts(
     });
   }
 
-  const topUnigrams = [...unigramFreq.entries()]
-    .filter(([, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 12);
-
-  for (const [uni, count] of topUnigrams) {
+  for (const [uni, count] of [...unigramFreq.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 12)) {
     if (concepts.size >= 10) break;
-    const alreadyCovered = [...concepts.values()].some((c) =>
-      c.term.toLowerCase().includes(uni)
-    );
-    if (alreadyCovered) continue;
-    const contextSentence =
-      sentences.find((s) => s.text.toLowerCase().includes(uni))?.text ?? '';
+    if ([...concepts.values()].some((c) => c.term.toLowerCase().includes(uni))) continue;
+    const contextSentence = sentences.find((s) => s.text.toLowerCase().includes(uni))?.text ?? '';
     const titleCase = uni.charAt(0).toUpperCase() + uni.slice(1);
     concepts.set(uni, {
       term: titleCase,
       frequency: count,
       definition:
-        contextSentence.length > 140
-          ? contextSentence.slice(0, 138).trim() + '…'
-          : contextSentence,
+        contextSentence.length > 140 ? contextSentence.slice(0, 138).trim() + '…' : contextSentence,
       wikipediaUrl: `${wikiHost}${encodeURIComponent(titleCase)}`,
       isAcronym: false,
     });
@@ -571,6 +536,8 @@ function extractComparativeClaims(
       sentence: s.text,
       citedContext: cited,
       section: s.sectionTitle,
+      start: s.start,
+      end: s.end,
     });
   }
 
@@ -578,7 +545,6 @@ function extractComparativeClaims(
 }
 
 function extractReferencesAndCitations(
-  sourceText: string,
   sections: RawSection[]
 ): { references: ExtractedReference[]; inTextCitations: string[] } {
   const inTextSet = new Set<string>();
@@ -612,9 +578,10 @@ function extractReferencesAndCitations(
       const arxivMatch = cleaned.match(/\barXiv\s*:\s*(\d{4}\.\d{4,5}(?:v\d+)?)/i);
       const arxivId = arxivMatch ? arxivMatch[1] : undefined;
 
-      // Auteurs (avant l'année) et titre (après l'année)
       let authors = 'Unknown';
       let title = cleaned;
+      let venue: string | undefined;
+
       if (yearMatch && yearMatch.index !== undefined && yearMatch.index > 3) {
         authors = cleaned.slice(0, yearMatch.index).replace(/[.,(\s]+$/, '').trim();
         const afterYear = cleaned
@@ -622,7 +589,17 @@ function extractReferencesAndCitations(
           .replace(/^[.):\s]+/, '')
           .trim();
         const firstPeriod = afterYear.indexOf('.');
-        title = firstPeriod > 8 ? afterYear.slice(0, firstPeriod).trim() : afterYear;
+        if (firstPeriod > 8) {
+          title = afterYear.slice(0, firstPeriod).trim();
+          const rest = afterYear
+            .slice(firstPeriod + 1)
+            .replace(/\b(?:doi\s*[:/]?|arXiv\s*:)[^\s]+/gi, '')
+            .replace(/^[.\s]+|[.\s]+$/g, '')
+            .trim();
+          if (rest.length >= 3) venue = rest;
+        } else {
+          title = afterYear;
+        }
       }
 
       const firstSurname =
@@ -643,6 +620,7 @@ function extractReferencesAndCitations(
         authors,
         year,
         title,
+        venue,
         doi,
         arxivId,
         scholarUrl: `https://scholar.google.com/scholar?q=${query}`,
@@ -665,7 +643,6 @@ function extractTablesAndFigures(sourceText: string): ExtractedTableOrFigure[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
 
-    // Bloc de tableau Markdown
     if (
       line.startsWith('|') &&
       line.endsWith('|') &&
@@ -689,7 +666,6 @@ function extractTablesAndFigures(sourceText: string): ExtractedTableOrFigure[] {
         j++;
       }
 
-      // Légende juste au-dessus du tableau
       let label = `Tableau ${items.filter((x) => x.kind === 'table').length + 1}`;
       let caption = 'Tableau de données extrait du document';
       if (i > 0 && /^(?:table|tableau)\s*\d+/i.test(lines[i - 1].trim())) {
@@ -715,7 +691,6 @@ function extractTablesAndFigures(sourceText: string): ExtractedTableOrFigure[] {
       continue;
     }
 
-    // Légendes de figures
     const figMatch = line.match(/^(Figure|Fig\.)\s*(\d+)\s*[:—-]\s*(.+)$/i);
     if (figMatch) {
       items.push({
@@ -730,6 +705,25 @@ function extractTablesAndFigures(sourceText: string): ExtractedTableOrFigure[] {
   return items;
 }
 
+function detectStudyDesign(sourceText: string, lang: 'fr' | 'en'): string {
+  if (/\b(?:randomized controlled trial|essai clinique randomisé|RCT)\b/i.test(sourceText)) {
+    return lang === 'fr' ? 'Essai contrôlé randomisé (RCT)' : 'Randomized Controlled Trial (RCT)';
+  }
+  if (/\b(?:meta-analysis|méta-analyse|systematic review|revue systématique)\b/i.test(sourceText)) {
+    return lang === 'fr' ? 'Méta-analyse / Revue systématique' : 'Meta-Analysis / Systematic Review';
+  }
+  if (/\b(?:longitudinal|longitudinale|quasi-expérimental|quasi-experimental|cohorte|cohort)\b/i.test(sourceText)) {
+    return lang === 'fr' ? 'Étude longitudinale / Quasi-expérimentale' : 'Longitudinal / Quasi-Experimental Study';
+  }
+  if (/\b(?:clinical|physicians?|patients?|clinique|biomedical|cardiology)\b/i.test(sourceText)) {
+    return lang === 'fr' ? 'Évaluation clinique & biomédicale' : 'Clinical & Biomedical Evaluation';
+  }
+  if (/\b(?:benchmark|corpus|dataset|jeu de données|F1|AUC|baseline|architecture)\b/i.test(sourceText)) {
+    return lang === 'fr' ? 'Benchmark empirique / Expérimental' : 'Empirical Benchmark Study';
+  }
+  return lang === 'fr' ? 'Étude analytique / Exploratoire' : 'Analytical / Exploratory Study';
+}
+
 function evaluateResearchQuality(
   sourceText: string,
   sections: RawSection[],
@@ -737,12 +731,14 @@ function evaluateResearchQuality(
   inTextCitations: string[],
   lang: 'fr' | 'en'
 ): {
+  studyDesign: string;
   qualityScore: number;
   signals: ResearchQualitySignal[];
   sampleSizeDetected: string;
   metricsDetected: string[];
 } {
-  // 1. Taille d'échantillon / corpus
+  const studyDesign = detectStudyDesign(sourceText, lang);
+
   const sampleMatch = sourceText.match(
     /\bn\s*=\s*[\d\s.,]+|\b\d{2,5}\s+(?:participants?|étudiants?|documents?|articles?|queries|patients?|physicians?|samples?)\b/i
   );
@@ -752,7 +748,6 @@ function evaluateResearchQuality(
     ? 'Non précisé'
     : 'Not specified';
 
-  // 2. Métriques quantitatives
   const metricMatches = [
     ...new Set(
       (
@@ -763,59 +758,94 @@ function evaluateResearchQuality(
     ),
   ].slice(0, 6);
 
-  // 3. Limites explicites
   const hasLimitations =
     sections.some((s) => s.canonicalType === 'limitations') ||
     /\b(limites?|limitations?|travaux futurs|future work)\b/i.test(sourceText);
 
-  // 4. Reproductibilité & artefacts ouverts
   const hasReproducibility =
-    /\b(code source|open-source|reproductib|reproducib|licence libre|publicly archived|github|dataset|jeu de tests|double aveugle)\b/i.test(
+    /\b(code source|open-source|reproductib|reproducib|licence libre|publicly archived|github|dataset|jeu de tests|double aveugle|double-blind)\b/i.test(
       sourceText
     );
 
-  // 5. Ancrage bibliographique
+  const hasBaselineComparison =
+    /\b(contrairement|surpasse|baseline|groupe témoin|outperform|compared with|control group|zero-shot)\b/i.test(
+      sourceText
+    );
+
+  const hasImradStructure =
+    sections.some((s) => s.canonicalType === 'methods') &&
+    sections.some((s) => s.canonicalType === 'results');
+
+  const hasEthicsOrFunding =
+    /\b(ethics|irb|éthique|consentement|anonymized|anonymis|funding|financement|conflict of interest|conflit d'intérêts|licence libre)\b/i.test(
+      sourceText
+    );
+
   const totalCitations = references.length + inTextCitations.length;
 
   const signals: ResearchQualitySignal[] = [
     {
       label: lang === 'fr' ? 'Échantillon & protocole' : 'Sample & Protocol',
       present: Boolean(sampleMatch),
-      score: sampleMatch ? 95 : 40,
+      score: sampleMatch ? 96 : 38,
       detail: sampleMatch
-        ? `Taille détectée : ${sampleSizeDetected}`
-        : 'Aucune taille d’échantillon explicite (n=...) détectée.',
+        ? `${studyDesign} · Taille détectée : ${sampleSizeDetected}`
+        : `${studyDesign} · Aucune taille d’échantillon explicite (n=...).`,
     },
     {
       label: lang === 'fr' ? 'Rigueur quantitative' : 'Quantitative Rigor',
       present: metricMatches.length >= 2,
-      score: Math.min(100, 30 + metricMatches.length * 16),
+      score: Math.min(100, 28 + metricMatches.length * 16),
       detail:
         metricMatches.length > 0
           ? `${metricMatches.length} métrique(s) : ${metricMatches.slice(0, 4).join(', ')}`
-          : 'Peu de métriques chiffrées ou tests statistiques.',
+          : 'Peu de métriques chiffrées ou tests de significativité.',
     },
     {
-      label: lang === 'fr' ? 'Limites explicites' : 'Explicit Limitations',
+      label: lang === 'fr' ? 'Contrôle & Baselines' : 'Baselines & Controls',
+      present: hasBaselineComparison,
+      score: hasBaselineComparison ? 94 : 42,
+      detail: hasBaselineComparison
+        ? 'Comparaison explicite face à un groupe témoin ou une baseline.'
+        : 'Aucune baseline ou groupe de contrôle clairement identifié.',
+    },
+    {
+      label: lang === 'fr' ? 'Limites & biais' : 'Explicit Limitations',
       present: hasLimitations,
       score: hasLimitations ? 95 : 35,
       detail: hasLimitations
-        ? 'Les biais et limites méthodologiques sont discutés.'
+        ? 'Les limites méthodologiques et pistes futures sont explicitées.'
         : 'Aucune section ou mention de limites identifiée.',
     },
     {
       label: lang === 'fr' ? 'Reproductibilité' : 'Reproducibility',
       present: hasReproducibility,
-      score: hasReproducibility ? 92 : 45,
+      score: hasReproducibility ? 94 : 45,
       detail: hasReproducibility
-        ? 'Signaux d’ouverture (code, corpus, protocole ou double aveugle).'
-        : 'Pas de mention explicite de code ou protocole archivé.',
+        ? 'Signaux d’ouverture (code, corpus, archivage ou double aveugle).'
+        : 'Pas de mention explicite de code ou protocole reproductible.',
     },
     {
       label: lang === 'fr' ? 'Ancrage bibliographique' : 'Bibliographic Grounding',
       present: totalCitations >= 2,
       score: Math.min(100, 25 + totalCitations * 14),
       detail: `${references.length} référence(s) complète(s), ${inTextCitations.length} citation(s) dans le texte.`,
+    },
+    {
+      label: lang === 'fr' ? 'Structure IMRaD' : 'IMRaD Structure',
+      present: hasImradStructure,
+      score: hasImradStructure ? 95 : 55,
+      detail: hasImradStructure
+        ? 'Sections Méthodologie et Résultats distinctes et vérifiables.'
+        : 'Structure narrative ou sections IMRaD partielles.',
+    },
+    {
+      label: lang === 'fr' ? 'Éthique & Transparence' : 'Ethics & Transparency',
+      present: hasEthicsOrFunding,
+      score: hasEthicsOrFunding ? 90 : 50,
+      detail: hasEthicsOrFunding
+        ? 'Mentions d’anonymisation, d’éthique ou de licence ouverte détectées.'
+        : 'Aucune mention explicite d’éthique, financement ou anonymisation.',
     },
   ];
 
@@ -824,6 +854,7 @@ function evaluateResearchQuality(
   );
 
   return {
+    studyDesign,
     qualityScore,
     signals,
     sampleSizeDetected,
@@ -868,9 +899,7 @@ function buildEnhancedSummary(
 
   switch (style) {
     case 'one_liner':
-      return lang === 'fr'
-        ? `En une phrase : ${lead}`
-        : `One-liner: ${lead}`;
+      return lang === 'fr' ? `En une phrase : ${lead}` : `One-liner: ${lead}`;
 
     case 'bulleted':
       return highlights.map((h) => `• ${h}`).join('\n');
@@ -898,10 +927,79 @@ function buildEnhancedSummary(
   }
 }
 
+function buildStudyQaCards(
+  title: string,
+  keyConcepts: KeyConceptItem[],
+  methodsSummary: string,
+  findingsSummary: string,
+  limitationsSummary: string,
+  comparativeClaims: ComparativeClaim[],
+  lang: 'fr' | 'en'
+): StudyQaCard[] {
+  const cards: StudyQaCard[] = [];
+
+  cards.push({
+    id: 'qa-method',
+    category: 'Méthode',
+    question:
+      lang === 'fr'
+        ? `Quel protocole méthodologique est employé dans « ${title.slice(0, 68)} » ?`
+        : `What methodology is used in "${title.slice(0, 68)}"?`,
+    answer: methodsSummary,
+  });
+
+  cards.push({
+    id: 'qa-finding',
+    category: 'Résultat',
+    question:
+      lang === 'fr'
+        ? 'Quels sont les principaux résultats quantitatifs ou empiriques de l’étude ?'
+        : 'What are the primary quantitative or empirical findings of the study?',
+    answer: findingsSummary,
+  });
+
+  cards.push({
+    id: 'qa-limit',
+    category: 'Limite',
+    question:
+      lang === 'fr'
+        ? 'Quelles limites méthodologiques ou pistes futures les auteurs identifient-ils ?'
+        : 'What methodological limitations or future directions do the authors identify?',
+    answer: limitationsSummary,
+  });
+
+  if (comparativeClaims[0]) {
+    cards.push({
+      id: 'qa-comp',
+      category: 'Comparaison',
+      question:
+        lang === 'fr'
+          ? 'Comment cette étude se positionne-t-elle par rapport aux travaux antérieurs ?'
+          : 'How does this study compare with prior published literature?',
+      answer: comparativeClaims[0].sentence,
+    });
+  }
+
+  for (const concept of keyConcepts.slice(0, 3)) {
+    cards.push({
+      id: `qa-c-${cards.length + 1}`,
+      category: 'Concept',
+      question:
+        lang === 'fr'
+          ? `Définissez ou contextualisez le concept clé : « ${concept.term} ».`
+          : `Define or contextualize the key concept: "${concept.term}".`,
+      answer: concept.definition,
+    });
+  }
+
+  return cards;
+}
+
 export function generateScholarcyFlashcard(
   rawInput: string,
   options: ScholarcyAnalyzeOptions,
-  folder = 'Général'
+  folder = 'Général',
+  meta?: { sourceFormat?: string; sourceUrl?: string }
 ): ScholarcyFlashcard {
   const sourceText = rawInput.trim();
   const lang = detectLanguage(sourceText, 'fr');
@@ -914,25 +1012,54 @@ export function generateScholarcyFlashcard(
   const indexedSentences = indexSentencesWithOffsets(sourceText, sections);
   const wordFreq = buildWordFrequencies(indexedSentences, lang);
 
-  // Score de saillance de chaque phrase
   const scored = indexedSentences.map((s) => ({
     ...s,
     score: scoreSentenceSalience(s, wordFreq, options.focusTopics, lang),
   }));
 
-  // Highlights principaux (ordre de lecture après sélection top K)
+  const transformVoice = (txt: string) =>
+    options.thirdPerson ? adaptTextToThirdPerson(txt, lang) : txt;
+
+  // Robo-Highlighter / Spotlight items first so Highlights can link directly to Spotlight IDs
+  const spotlight: SpotlightItem[] = [];
+  for (const s of scored) {
+    const cls = classifySpotlightSentence(s, lang);
+    if (!cls) continue;
+    spotlight.push({
+      id: `spot-${spotlight.length + 1}`,
+      category: cls.category,
+      sentence: s.text,
+      section: s.sectionTitle,
+      start: s.start,
+      end: s.end,
+      score: s.score,
+      cueMatched: cls.cue,
+    });
+  }
+  const topSpotlight = [...spotlight]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 20)
+    .sort((a, b) => a.start - b.start);
+
+  // Top Highlights with exact full-text offsets for 1-click Jump Straight to Source
   const highlightCount = Math.max(3, Math.min(10, options.highlightCount || 5));
   const topScored = [...scored]
     .sort((a, b) => b.score - a.score)
     .slice(0, highlightCount)
     .sort((a, b) => a.start - b.start);
 
-  const transformVoice = (txt: string) =>
-    options.thirdPerson ? adaptTextToThirdPerson(txt, lang) : txt;
+  const highlightEntries: HighlightEntry[] = topScored.map((s) => {
+    const matchingSpot = topSpotlight.find((sp) => sp.start === s.start);
+    return {
+      text: transformVoice(s.text),
+      section: s.sectionTitle,
+      start: s.start,
+      end: s.end,
+      spotlightId: matchingSpot?.id,
+    };
+  });
+  const highlights = highlightEntries.map((h) => h.text);
 
-  const highlights = topScored.map((s) => transformVoice(s.text));
-
-  // Résumés structurés par section
   const sectionSummaries: StructuredSectionSummary[] = sections
     .filter((s) => s.canonicalType !== 'references')
     .map((sec) => {
@@ -949,10 +1076,10 @@ export function generateScholarcyFlashcard(
         summary: topSec.join(' ') || sec.content.slice(0, 240),
         keySentences: topSec,
         wordCount: tokenizeWords(sec.content).length,
+        startOffset: sec.contentOffset,
       };
     });
 
-  // Résumés ciblés (Méthodes, Résultats, Limites)
   const findSectionText = (
     types: StructuredSectionSummary['canonicalType'][],
     fallbackCat: HighlightCategory
@@ -973,39 +1100,15 @@ export function generateScholarcyFlashcard(
   const findingsSummary = findSectionText(['results', 'abstract'], 'finding');
   const limitationsSummary = findSectionText(['limitations'], 'limitation');
 
-  // Robo-Highlighter / Spotlight
-  const spotlight: SpotlightItem[] = [];
-  for (const s of scored) {
-    const cls = classifySpotlightSentence(s, lang);
-    if (!cls) continue;
-    spotlight.push({
-      id: `spot-${spotlight.length + 1}`,
-      category: cls.category,
-      sentence: s.text,
-      section: s.sectionTitle,
-      start: s.start,
-      end: s.end,
-      score: s.score,
-      cueMatched: cls.cue,
-    });
-  }
-  // Tri par position de lecture, jusqu'aux 18 surlignages les plus saillants
-  const topSpotlight = [...spotlight]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 18)
-    .sort((a, b) => a.start - b.start);
-
-  // Concepts clés, claims comparatifs, références, tableaux & qualité
   const keyConcepts = extractKeyConcepts(sourceText, indexedSentences, lang);
   const comparativeClaims = extractComparativeClaims(indexedSentences, lang);
-  const { references, inTextCitations } = extractReferencesAndCitations(sourceText, sections);
+  const { references, inTextCitations } = extractReferencesAndCitations(sections);
   const tablesAndFigures = options.extractTablesAndFigures
     ? extractTablesAndFigures(sourceText)
     : [];
-  const { qualityScore, signals, sampleSizeDetected, metricsDetected } =
+  const { studyDesign, qualityScore, signals, sampleSizeDetected, metricsDetected } =
     evaluateResearchQuality(sourceText, sections, references, inTextCitations, lang);
 
-  // Synopsis & extrait pour revue de littérature
   const abstractLead =
     sectionSummaries.find((s) => s.canonicalType === 'abstract')?.keySentences[0] ??
     highlights[0] ??
@@ -1017,9 +1120,9 @@ export function generateScholarcyFlashcard(
   const limitLead =
     sectionSummaries.find((s) => s.canonicalType === 'limitations')?.keySentences[0] ?? '';
 
-  const synopsisParts = [abstractLead, resultLead, limitLead].filter(Boolean);
   const synopsis = transformVoice(
-    [...new Set(synopsisParts)].join(' ') || highlights.slice(0, 2).join(' ')
+    [...new Set([abstractLead, resultLead, limitLead].filter(Boolean))].join(' ') ||
+      highlights.slice(0, 2).join(' ')
   );
 
   const enhancedSummary = buildEnhancedSummary(
@@ -1037,8 +1140,18 @@ export function generateScholarcyFlashcard(
   const firstAuthor = authors.split(',')[0]?.trim() || authors;
   const literatureReviewSnippet =
     lang === 'fr'
-      ? `Dans leur étude consacrée à « ${title} », ${firstAuthor} (${year}) analysent la problématique à travers un protocole rigoureux (${sampleSizeDetected}). ${findingsSummary} Toutefois, les auteurs soulignent certaines limites : ${limitationsSummary}`
-      : `In their study on "${title}", ${firstAuthor} (${year}) investigate this topic using a structured methodology (${sampleSizeDetected}). ${findingsSummary} Nevertheless, the authors note important limitations: ${limitationsSummary}`;
+      ? `Dans leur étude (${studyDesign.toLowerCase()}) consacrée à « ${title} », ${firstAuthor} (${year}) s'appuient sur un échantillon (${sampleSizeDetected}). ${findingsSummary} Toutefois, les auteurs signalent plusieurs limites : ${limitationsSummary}`
+      : `In their ${studyDesign.toLowerCase()} on "${title}", ${firstAuthor} (${year}) examine ${sampleSizeDetected}. ${findingsSummary} Nevertheless, the authors highlight important limitations: ${limitationsSummary}`;
+
+  const studyCards = buildStudyQaCards(
+    title,
+    keyConcepts,
+    methodsSummary,
+    findingsSummary,
+    limitationsSummary,
+    comparativeClaims,
+    lang
+  );
 
   const summaryWords = tokenizeWords(synopsis + ' ' + highlights.join(' ')).length;
   const timeSavedPct =
@@ -1048,7 +1161,9 @@ export function generateScholarcyFlashcard(
 
   return {
     id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    createdAt: new Date().toISOString(),
+    createdAt: new Date().toLocaleDateString('fr-FR'),
+    sourceFormat: meta?.sourceFormat ?? 'md',
+    sourceUrl: meta?.sourceUrl,
     title,
     authors,
     year,
@@ -1063,10 +1178,13 @@ export function generateScholarcyFlashcard(
     enhancedSummary,
     literatureReviewSnippet,
     highlights,
+    highlightEntries,
     keyConcepts,
     sections: sectionSummaries,
+    studyCards,
     spotlight: topSpotlight,
     comparativeClaims,
+    studyDesign,
     qualityScore,
     qualitySignals: signals,
     sampleSizeDetected,
@@ -1080,5 +1198,73 @@ export function generateScholarcyFlashcard(
     notes: '',
     folder,
     engineUsed: 'local',
+  };
+}
+
+/**
+ * Side-by-Side Cross-Study Comparison engine across 2 or more Scholarcy Flashcards.
+ */
+export function compareStudies(cards: ScholarcyFlashcard[]): StudyComparisonReport {
+  if (cards.length === 0) {
+    return {
+      cards: [],
+      sharedConcepts: [],
+      uniqueConceptsByCard: {},
+      avgQualityScore: 0,
+      highestQualityCardId: '',
+      synthesisNarrative: '',
+    };
+  }
+
+  // Normalize concepts to find conceptual overlaps across studies
+  const conceptSets = cards.map(
+    (c) => new Set(c.keyConcepts.map((k) => k.term.toLowerCase().split('(')[0].trim()))
+  );
+  const termCounts = new Map<string, number>();
+  for (const s of conceptSets) {
+    for (const term of s) {
+      termCounts.set(term, (termCounts.get(term) ?? 0) + 1);
+    }
+  }
+
+  const sharedConcepts = [...termCounts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([term]) => term.charAt(0).toUpperCase() + term.slice(1));
+
+  const uniqueConceptsByCard: Record<string, string[]> = {};
+  cards.forEach((c, idx) => {
+    const others = new Set(
+      conceptSets.flatMap((s, i) => (i === idx ? [] : [...s]))
+    );
+    uniqueConceptsByCard[c.id] = c.keyConcepts
+      .filter((k) => !others.has(k.term.toLowerCase().split('(')[0].trim()))
+      .slice(0, 4)
+      .map((k) => k.term);
+  });
+
+  const avgQualityScore = Math.round(
+    cards.reduce((acc, c) => acc + c.qualityScore, 0) / cards.length
+  );
+  const highest = [...cards].sort((a, b) => b.qualityScore - a.qualityScore)[0];
+
+  const synthesisNarrative = [
+    `Comparaison transversale de ${cards.length} études (qualité moyenne : ${avgQualityScore}/100).`,
+    `L'étude présentant le niveau de rigueur méthodologique le plus élevé est « ${highest.title} » (${highest.authors}, ${highest.year} — ${highest.qualityScore}/100, ${highest.sampleSizeDetected}).`,
+    sharedConcepts.length > 0
+      ? `Thèmes communs identifiés : ${sharedConcepts.join(', ')}.`
+      : `Ces études couvrent des axes thématiques distincts mais complémentaires (${cards.map((c) => c.studyDesign).join(' vs ')}).`,
+    ...cards.map(
+      (c, i) =>
+        `${i + 1}. ${c.authors} (${c.year}) [${c.studyDesign} · ${c.sampleSizeDetected}] : ${c.findingsSummary}`
+    ),
+  ].join('\n\n');
+
+  return {
+    cards,
+    sharedConcepts,
+    uniqueConceptsByCard,
+    avgQualityScore,
+    highestQualityCardId: highest.id,
+    synthesisNarrative,
   };
 }

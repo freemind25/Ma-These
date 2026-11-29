@@ -5,6 +5,10 @@
 // Port de l'app externe flashcards-scholarcy (clean-room Scholarcy)
 // dans ThesisFrame : flashcards IMRaD, Robo-Highlighter Spotlight,
 // analyse comparative, qualité /100, bibliothèque & matrice.
+// v2 (FLASHCARD-V2-20261129-AB) : plan d'étude + 8 signaux, cartes
+// Q/R révision active, comparateur d'études, bibliographie 1-clic
+// (6 styles), exports Office/Anki/JSON, import lot multi-formats
+// + URL/arXiv, Localiser, confort de lecture.
 // Moteur local déterministe ; enrichissement IA optionnel via la
 // config IA existante (cookie httpOnly).
 // cf. specs/flashcards-scholarcy/spec.md
@@ -13,18 +17,22 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  BookMarked,
   BookOpen,
   CheckCircle2,
   Copy,
   Check,
   Cpu,
+  Crosshair,
   Download,
   ExternalLink,
   FileText,
+  FileUp,
   GitCompareArrows,
   Highlighter as HighlighterIcon,
   Layers,
   Library,
+  Link2,
   Loader2,
   Quote,
   Sparkles,
@@ -32,6 +40,7 @@ import {
   Table2,
   Terminal,
   Trash2,
+  Type,
   Upload,
   Wand2,
   BookmarkPlus,
@@ -75,11 +84,15 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAiConfig } from "@/hooks/use-ai-config";
 import { SCHOLARCY_SAMPLE_PAPERS } from "@/lib/flashcards/samples";
 import type {
+  CitationStyle,
   ComparativeRelation,
   HighlightCategory,
   ScholarcyAnalyzeOptions,
   ScholarcyFlashcard,
 } from "@/lib/flashcards/types";
+import { StudyRecallDeck } from "./study-recall-deck";
+import { StudyComparisonPanel } from "./study-comparison-panel";
+import { BibliographyPanel } from "./bibliography-panel";
 
 // ── Constantes d'affichage ──────────────────────────────────────
 
@@ -219,7 +232,9 @@ async function copyText(text: string): Promise<boolean> {
 export function FlashcardsPage() {
   const { hasApiKey } = useAiConfig();
 
-  const [subView, setSubView] = useState<"flashcard" | "spotlight" | "library">("flashcard");
+  const [subView, setSubView] = useState<
+    "flashcard" | "spotlight" | "compare" | "bibliography" | "library"
+  >("flashcard");
   const [library, setLibrary] = useState<LibraryCard[]>([]);
   const [importedDocs, setImportedDocs] = useState<ImportedDocLight[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(true);
@@ -249,7 +264,23 @@ export function FlashcardsPage() {
   const [synthesisText, setSynthesisText] = useState("");
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
+  // ── État v2 (FLASHCARD-V2-20261129-AB) ──────────────
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectionCards, setSelectionCards] = useState<ScholarcyFlashcard[]>([]);
+  const [selectionLoading, setSelectionLoading] = useState(false);
+  const [readerTheme, setReaderTheme] = useState<"paper" | "sepia" | "dark">("paper");
+  const [readerFontPct, setReaderFontPct] = useState(100);
+  const [dyslexiaMode, setDyslexiaMode] = useState(false);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number; current: string } | null>(
+    null
+  );
+  const [urlsInput, setUrlsInput] = useState("");
+  const [isBatching, setIsBatching] = useState(false);
+  const [bibStyle] = useState<CitationStyle>("apa7");
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const batchInputRef = useRef<HTMLInputElement>(null);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
   const spotRefs = useRef<Record<string, HTMLSpanElement | null>>({});
 
   // ── Chargements initiaux ──────────────────────────────────────
@@ -494,10 +525,204 @@ export function FlashcardsPage() {
     }
   };
 
-  const handleExport = (format: "md" | "bib" | "ris" | "csv") => {
+  const handleExport = (
+    format: "md" | "bib" | "ris" | "csv" | "docx" | "xlsx" | "anki" | "json",
+    extra?: { style?: CitationStyle; annotated?: boolean; includeRefs?: boolean }
+  ) => {
     const targetCards = filteredLibrary.length > 0 ? filteredLibrary : library;
     const ids = targetCards.map((c) => c.id).join(",");
-    downloadUrl(`/api/flashcards/export?format=${format}${ids ? `&ids=${ids}` : ""}`);
+    const params = new URLSearchParams();
+    params.set("format", format);
+    if (ids) params.set("ids", ids);
+    if (extra?.style) params.set("style", extra.style);
+    if (extra?.annotated) params.set("annotated", "1");
+    if (extra?.includeRefs === false) params.set("includeRefs", "0");
+    downloadUrl(`/api/flashcards/export?${params.toString()}`);
+  };
+
+  // ── Sélection multi-fiches (comparateur & bibliographie, v2) ──
+
+  const toggleSelectCard = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 12 ? prev : [...prev, id]
+    );
+  };
+
+  const clearSelection = () => {
+    setSelectedIds([]);
+    setSelectionCards([]);
+  };
+
+  const loadSelectionCards = React.useCallback(async (ids?: string[]) => {
+    const target = ids ?? selectedIds;
+    if (target.length === 0) {
+      setSelectionCards([]);
+      return;
+    }
+    setSelectionLoading(true);
+    try {
+      const results = await Promise.all(
+        target.map(async (id) => {
+          const res = await fetch(`/api/flashcards/${id}`);
+          const json = await res.json();
+          return res.ok ? (json.data as ScholarcyFlashcard) : null;
+        })
+      );
+      setSelectionCards(results.filter((c): c is ScholarcyFlashcard => c !== null));
+    } catch {
+      toast.error("Erreur de chargement des fiches sélectionnées.");
+    } finally {
+      setSelectionLoading(false);
+    }
+  }, [selectedIds]);
+
+  // ── Localiser : saut direct vers le Spotlight (v2, S18) ──────
+
+  const handleLocalize = (target: { spotId?: string; section?: string; sentence?: string }) => {
+    if (!activeCard) return;
+    let spotId = target.spotId;
+    if (!spotId && target.sentence) {
+      spotId = activeCard.spotlight.find((s) => s.sentence === target.sentence)?.id;
+    }
+    if (!spotId && target.section) {
+      spotId = activeCard.spotlight.find((s) => s.section === target.section)?.id;
+    }
+    if (!spotId) {
+      toast.info(
+        "Aucun point Spotlight correspondant dans ce texte — utilisez la liste Spotlight."
+      );
+      return;
+    }
+    setSubView("spotlight");
+    setActiveSpotId(spotId);
+    // Le rendu Spotlight se monte au changement de sous-vue : délai court
+    setTimeout(() => {
+      const node = spotRefs.current[spotId];
+      if (node) {
+        node.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 160);
+  };
+
+  // ── Import en lot multi-fichiers (v2, S17) ─────────────
+
+  const handleBatchFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files).slice(0, 20);
+    if (list.length === 0) return;
+    setIsBatching(true);
+    setErrorMsg(null);
+    let okCount = 0;
+    let failCount = 0;
+    const generated: ScholarcyFlashcard[] = [];
+    for (let i = 0; i < list.length; i++) {
+      setBatchProgress({ done: i, total: list.length, current: list[i].name });
+      try {
+        const fd = new FormData();
+        fd.append("file", list[i]);
+        fd.append("folder", folder);
+        fd.append("save", "1");
+        fd.append("options", JSON.stringify(options));
+        const res = await fetch("/api/flashcards/import-file", { method: "POST", body: fd });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || `Erreur serveur (${res.status})`);
+        okCount += (json.data.items as number) ?? 1;
+        const fc = (json.data.flashcards as ScholarcyFlashcard[]) ?? [];
+        generated.push(...fc);
+      } catch (err) {
+        failCount += 1;
+        toast.error(
+          `${list[i].name} : ${err instanceof Error ? err.message : "échec de l'import"}`
+        );
+      }
+    }
+    setBatchProgress(null);
+    setIsBatching(false);
+    await loadLibrary();
+    if (generated.length > 0) {
+      const last = generated[generated.length - 1];
+      setActiveCard(last);
+      setSavedCardId(last.id ?? null);
+      setActiveSpotId(last.spotlight[0]?.id ?? null);
+      setSubView("flashcard");
+      toast.success(
+        `Import terminé : ${okCount} fiche(s) générée(s) et enregistrée(s)${failCount > 0 ? `, ${failCount} fichier(s) en échec` : ""}.`
+      );
+    } else if (failCount === 0) {
+      toast.info("Aucun contenu analysable dans les fichiers fournis.");
+    }
+  };
+
+  // ── Import d'une liste d'URLs (web / arXiv, v2, S17) ─────────
+
+  const handleImportUrls = async () => {
+    const urls = urlsInput
+      .split(/[\n;]+/)
+      .map((u) => u.trim())
+      .filter((u) => /^https?:\/\//i.test(u))
+      .slice(0, 20);
+    if (urls.length === 0) {
+      setErrorMsg("Aucune URL valide (une URL http(s) par ligne).");
+      return;
+    }
+    setIsBatching(true);
+    setErrorMsg(null);
+    let okCount = 0;
+    let failCount = 0;
+    const generated: ScholarcyFlashcard[] = [];
+    for (let i = 0; i < urls.length; i++) {
+      setBatchProgress({ done: i, total: urls.length, current: urls[i] });
+      try {
+        const res = await fetch("/api/flashcards/import-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: urls[i], folder, save: true, options }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || `Erreur serveur (${res.status})`);
+        okCount += 1;
+        generated.push(json.data.flashcard as ScholarcyFlashcard);
+      } catch (err) {
+        failCount += 1;
+        toast.error(`${urls[i].slice(0, 60)} : ${err instanceof Error ? err.message : "échec"}`);
+      }
+    }
+    setBatchProgress(null);
+    setIsBatching(false);
+    await loadLibrary();
+    if (generated.length > 0) {
+      const last = generated[generated.length - 1];
+      setActiveCard(last);
+      setSavedCardId(last.id ?? null);
+      setActiveSpotId(last.spotlight[0]?.id ?? null);
+      setSubView("flashcard");
+      toast.success(
+        `${okCount} fiche(s) importée(s) depuis le web${failCount > 0 ? `, ${failCount} échec(s)` : ""}.`
+      );
+    }
+  };
+
+  // ── Restauration d'un backup JSON (v2, S15) ────────────────
+
+  const handleRestoreBackup = async (file: File) => {
+    try {
+      const parsed = JSON.parse(await file.text()) as { cards?: unknown[] };
+      if (!Array.isArray(parsed.cards) || parsed.cards.length === 0) {
+        throw new Error("Sauvegarde sans fiche (clé « cards » absente ou vide).");
+      }
+      const res = await fetch("/api/flashcards/restore", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cards: parsed.cards }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Erreur de restauration");
+      await loadLibrary();
+      toast.success(
+        `Bibliothèque restaurée : ${json.data.restored} fiche(s) recréée(s).`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Sauvegarde JSON invalide.");
+    }
   };
 
   const handleCopyPrompt = async () => {
@@ -623,6 +848,36 @@ export function FlashcardsPage() {
               <Button
                 type="button"
                 size="sm"
+                variant={subView === "compare" ? "default" : "ghost"}
+                onClick={() => {
+                  if (selectedIds.length >= 2) {
+                    void loadSelectionCards();
+                  }
+                  setSubView("compare");
+                }}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <GitCompareArrows className="h-3.5 w-3.5" />
+                Comparer{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={subView === "bibliography" ? "default" : "ghost"}
+                onClick={() => {
+                  if (selectedIds.length > 0) {
+                    void loadSelectionCards();
+                  }
+                  setSubView("bibliography");
+                }}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <BookMarked className="h-3.5 w-3.5" />
+                Bibliographie
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 variant={subView === "library" ? "default" : "ghost"}
                 onClick={() => setSubView("library")}
                 className="h-8 gap-1.5 text-xs"
@@ -641,6 +896,27 @@ export function FlashcardsPage() {
           <span>
             <strong>Erreur :</strong> {errorMsg}
           </span>
+        </div>
+      )}
+
+      {/* Barre de progression d'import en lot (v2) */}
+      {batchProgress && (
+        <div className="rounded-lg border border-teal-300 bg-teal-50/60 px-4 py-3 dark:border-teal-700 dark:bg-teal-950/40">
+          <div className="flex items-center justify-between text-xs font-semibold text-teal-900 dark:text-teal-300">
+            <span>
+              Importation en lot ({batchProgress.done + 1} / {batchProgress.total}) :{" "}
+              <span className="font-mono">{batchProgress.current}</span>
+            </span>
+            <span className="font-mono">
+              {Math.round(((batchProgress.done + 1) / batchProgress.total) * 100)}%
+            </span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-teal-100 dark:bg-teal-900/60">
+            <div
+              className="h-full rounded-full bg-teal-600 transition-all"
+              style={{ width: `${((batchProgress.done + 1) / batchProgress.total) * 100}%` }}
+            />
+          </div>
         </div>
       )}
 
@@ -876,6 +1152,114 @@ export function FlashcardsPage() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Import en lot & web (v2, S17) */}
+            <Card>
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-center gap-1.5">
+                  <FileUp className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Import en lot — illimité (v2)
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Glissez N fichiers (PDF, DOCX, PPTX, LaTeX, HTML/XML, MD, TXT, Zotero .bib,
+                  EndNote .ris) — chaque fichier produit une fiche analysée et enregistrée.
+                  Un .bib/.ris peut produire plusieurs fiches.
+                </p>
+                <input
+                  ref={batchInputRef}
+                  type="file"
+                  multiple
+                  accept=".pdf,.docx,.pptx,.tex,.latex,.html,.htm,.xml,.md,.txt,.bib,.bibtex,.ris"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      void handleBatchFiles(e.target.files);
+                    }
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                  aria-hidden="true"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 text-xs"
+                  disabled={isBatching}
+                  onClick={() => batchInputRef.current?.click()}
+                >
+                  {isBatching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FileUp className="h-3.5 w-3.5" />
+                  )}
+                  Sélectionner N fichiers…
+                </Button>
+
+                <Separator className="my-1" />
+
+                <div className="flex items-center gap-1.5">
+                  <Link2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Import URL / arXiv
+                  </span>
+                </div>
+                <Textarea
+                  rows={2}
+                  value={urlsInput}
+                  onChange={(e) => setUrlsInput(e.target.value)}
+                  placeholder={"https://arxiv.org/abs/1706.03762\nhttps://exemple.org/article-scientifique"}
+                  className="text-xs font-mono"
+                  aria-label="Liste d'URLs à importer (une par ligne)"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 text-xs"
+                  disabled={isBatching || !urlsInput.trim()}
+                  onClick={() => void handleImportUrls()}
+                >
+                  {isBatching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Link2 className="h-3.5 w-3.5" />
+                  )}
+                  Importer les URLs ({urlsInput.split(/[\n;]+/).filter((u) => /^https?:\/\//i.test(u.trim())).length})
+                </Button>
+
+                <Separator className="my-1" />
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Sauvegarde / restauration JSON
+                  </span>
+                  <input
+                    ref={restoreInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleRestoreBackup(f);
+                      e.target.value = "";
+                    }}
+                    className="hidden"
+                    aria-hidden="true"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 gap-1 text-[11px]"
+                    onClick={() => restoreInputRef.current?.click()}
+                  >
+                    <Upload className="h-3 w-3" />
+                    Restaurer un backup…
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Colonne droite : fiche interactive */}
@@ -891,6 +1275,29 @@ export function FlashcardsPage() {
                           <Badge variant="secondary" className="font-mono">
                             {activeCard.language.toUpperCase()}
                           </Badge>
+                          <Badge variant="outline" className="font-mono uppercase">
+                            {activeCard.sourceFormat ?? "md"}
+                          </Badge>
+                          {activeCard.sourceUrl && (
+                            <a
+                              href={activeCard.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-0.5 font-mono text-[10px] text-teal-700 hover:underline dark:text-teal-300"
+                              title={activeCard.sourceUrl}
+                            >
+                              source web <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          )}
+                          {activeCard.studyDesign && (
+                            <Badge
+                              variant="outline"
+                              className="font-mono border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-700 dark:bg-violet-950/60 dark:text-violet-300"
+                              title="Plan d'étude détecté par le moteur"
+                            >
+                              Plan : {activeCard.studyDesign}
+                            </Badge>
+                          )}
                           <Badge variant="outline">{activeCard.folder}</Badge>
                           <Badge className="border-emerald-300 bg-emerald-50 font-mono text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" variant="outline">
                             Qualité {activeCard.qualityScore}/100
@@ -948,21 +1355,98 @@ export function FlashcardsPage() {
                   {/* Onglets internes */}
                   <Tabs value={cardTab} onValueChange={setCardTab} className="w-full">
                     <div className="border-b px-4 pt-3">
-                      <TabsList className="h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
-                        <TabsTrigger value="overview" className="text-[11px]">Synopsis &amp; concepts</TabsTrigger>
-                        <TabsTrigger value="sections" className="text-[11px]">
-                          Sections IMRaD ({activeCard.sections.length})
-                        </TabsTrigger>
-                        <TabsTrigger value="comparative" className="text-[11px]">
-                          Comparative &amp; qualité ({activeCard.comparativeClaims.length})
-                        </TabsTrigger>
-                        <TabsTrigger value="references" className="text-[11px]">
-                          Références ({activeCard.references.length}) &amp; tableaux ({activeCard.tablesAndFigures.length})
-                        </TabsTrigger>
-                        <TabsTrigger value="prompt" className="text-[11px]">Prompt</TabsTrigger>
-                      </TabsList>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <TabsList className="h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
+                          <TabsTrigger value="overview" className="text-[11px]">Synopsis &amp; concepts</TabsTrigger>
+                          <TabsTrigger value="sections" className="text-[11px]">
+                            Sections IMRaD ({activeCard.sections.length})
+                          </TabsTrigger>
+                          <TabsTrigger value="comparative" className="text-[11px]">
+                            Comparative &amp; qualité ({activeCard.comparativeClaims.length})
+                          </TabsTrigger>
+                          <TabsTrigger value="revision" className="text-[11px]">
+                            Révision Q/R ({(activeCard.studyCards ?? []).length})
+                          </TabsTrigger>
+                          <TabsTrigger value="references" className="text-[11px]">
+                            Références ({activeCard.references.length}) &amp; tableaux ({activeCard.tablesAndFigures.length})
+                          </TabsTrigger>
+                          <TabsTrigger value="prompt" className="text-[11px]">Prompt</TabsTrigger>
+                        </TabsList>
+
+                        {/* Confort de lecture (v2, S19 — scoped au lecteur) */}
+                        <div className="flex flex-wrap items-center gap-1 pb-2">
+                          <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                            <Type className="h-3 w-3" />
+                          </span>
+                          {([
+                            { value: "paper", label: "Papier" },
+                            { value: "sepia", label: "Sépia" },
+                            { value: "dark", label: "Sombre" },
+                          ]).map((t) => (
+                            <button
+                              key={t.value}
+                              type="button"
+                              onClick={() => setReaderTheme(t.value as "paper" | "sepia" | "dark")}
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                                readerTheme === t.value
+                                  ? "bg-foreground text-background"
+                                  : "border bg-card text-muted-foreground hover:bg-muted"
+                              }`}
+                              aria-pressed={readerTheme === t.value}
+                            >
+                              {t.label}
+                            </button>
+                          ))}
+                          <div className="ml-1 flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setReaderFontPct((p) => Math.max(80, p - 10))}
+                              className="rounded-md border px-1.5 py-0.5 text-[10px] font-bold hover:bg-muted"
+                              aria-label="Réduire la taille du texte"
+                            >
+                              A−
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setReaderFontPct((p) => Math.min(150, p + 10))}
+                              className="rounded-md border px-1.5 py-0.5 text-[10px] font-bold hover:bg-muted"
+                              aria-label="Augmenter la taille du texte"
+                            >
+                              A+
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDyslexiaMode((v) => !v)}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                              dyslexiaMode
+                                ? "bg-teal-600 text-white"
+                                : "border bg-card text-muted-foreground hover:bg-muted"
+                            }`}
+                            aria-pressed={dyslexiaMode}
+                            title="Espacement adapté à la dyslexie"
+                          >
+                            Dyslexie
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
+                    <div
+                      className={
+                        readerTheme === "sepia"
+                          ? "bg-[#f4eddc] text-[#3d3225]"
+                          : readerTheme === "dark"
+                            ? "bg-[#191713] text-[#e4dfd5]"
+                            : ""
+                      }
+                      style={{
+                        fontSize: `${readerFontPct}%`,
+                        ...(dyslexiaMode
+                          ? { letterSpacing: "0.05em", wordSpacing: "0.16em", lineHeight: 1.9 }
+                          : {}),
+                      }}
+                    >
                     <ScrollArea className="h-[540px]">
                       <div className="space-y-4 p-4">
                         {/* ── Synopsis & Concepts ── */}
@@ -1039,10 +1523,19 @@ export function FlashcardsPage() {
 
                           <div>
                             <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              Points clés — Highlights ({activeCard.highlights.length})
+                              Points clés — Highlights ({activeCard.highlights.length}) — saut direct au texte intégral
                             </h4>
                             <ul className="space-y-1.5">
-                              {activeCard.highlights.map((hl, idx) => (
+                              {(activeCard.highlightEntries?.length
+                                ? activeCard.highlightEntries
+                                : activeCard.highlights.map((text) => ({
+                                    text,
+                                    section: "",
+                                    start: 0,
+                                    end: 0,
+                                    spotlightId: undefined,
+                                  }))
+                              ).map((hl, idx) => (
                                 <li
                                   key={idx}
                                   className="flex items-start gap-2 rounded-lg border bg-card px-3 py-2 text-xs leading-relaxed"
@@ -1050,7 +1543,18 @@ export function FlashcardsPage() {
                                   <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-teal-100 font-mono text-[10px] font-bold text-teal-900 dark:bg-teal-950 dark:text-teal-300">
                                     {idx + 1}
                                   </span>
-                                  <span>{hl}</span>
+                                  <span className="min-w-0 flex-1">{hl.text}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleLocalize({ spotId: hl.spotlightId, sentence: hl.text })
+                                    }
+                                    className="flex shrink-0 items-center gap-0.5 rounded-md border bg-muted/40 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/60"
+                                    title="Ouvrir le Spotlight centré sur cette phrase"
+                                  >
+                                    <Crosshair className="h-2.5 w-2.5" />
+                                    Localiser
+                                  </button>
                                 </li>
                               ))}
                             </ul>
@@ -1084,9 +1588,20 @@ export function FlashcardsPage() {
                                     {sec.canonicalType}
                                   </Badge>
                                 </div>
-                                <span className="font-mono text-[10px] text-muted-foreground">
-                                  {sec.wordCount} mots
-                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-[10px] text-muted-foreground">
+                                    {sec.wordCount} mots
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleLocalize({ section: sec.sectionTitle })}
+                                    className="flex items-center gap-0.5 rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/60"
+                                    title="Localiser cette section dans le Spotlight"
+                                  >
+                                    <Crosshair className="h-2.5 w-2.5" />
+                                    Localiser
+                                  </button>
+                                </div>
                               </div>
                               <p className="text-xs leading-relaxed">{sec.summary}</p>
                             </div>
@@ -1121,6 +1636,19 @@ export function FlashcardsPage() {
                                       ))}
                                     </div>
                                     <p className="text-xs leading-relaxed">{claim.sentence}</p>
+                                    <div className="mt-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleLocalize({ sentence: claim.sentence })
+                                        }
+                                        className="flex items-center gap-0.5 rounded-md border bg-card px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950/60"
+                                        title="Ouvrir le Spotlight centré sur cette affirmation"
+                                      >
+                                        <Crosshair className="h-2.5 w-2.5" />
+                                        Localiser
+                                      </button>
+                                    </div>
                                   </div>
                                 ))}
                               </div>
@@ -1169,6 +1697,11 @@ export function FlashcardsPage() {
                               ))}
                             </div>
                           </div>
+                        </TabsContent>
+
+                        {/* ── Révision active Q/R (v2, S11) ── */}
+                        <TabsContent value="revision" className="mt-0 space-y-3">
+                          <StudyRecallDeck card={activeCard} />
                         </TabsContent>
 
                         {/* ── Références & tableaux ── */}
@@ -1319,15 +1852,22 @@ export function FlashcardsPage() {
                         </TabsContent>
                       </div>
                     </ScrollArea>
+                    </div>
                   </Tabs>
 
                   {/* Pied : exports multi-formats */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-4 py-2.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Export de la fiche (Obsidian · Zotero · EndNote)
+                      Export de la fiche (Obsidian · Zotero · EndNote · Anki)
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {(["md", "bib", "ris"] as const).map((fmt) => (
+                      {([
+                        { fmt: "md" as const, label: "Markdown (.md)" },
+                        { fmt: "bib" as const, label: "BibTeX (.bib)" },
+                        { fmt: "ris" as const, label: "RIS (.ris)" },
+                        { fmt: "docx" as const, label: "Word (.docx)" },
+                        { fmt: "anki" as const, label: "Anki (.tsv)" },
+                      ]).map(({ fmt, label }) => (
                         <Button
                           key={fmt}
                           type="button"
@@ -1343,7 +1883,7 @@ export function FlashcardsPage() {
                           }}
                         >
                           <Download className="h-3 w-3" />
-                          {fmt === "md" ? "Markdown (.md)" : fmt === "bib" ? "BibTeX (.bib)" : "RIS (.ris)"}
+                          {label}
                         </Button>
                       ))}
                     </div>
@@ -1529,7 +2069,67 @@ export function FlashcardsPage() {
                       {fmt.toUpperCase()}
                     </Button>
                   ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 text-[11px]"
+                    disabled={filteredLibrary.length === 0 && library.length === 0}
+                    onClick={() => handleExport("xlsx")}
+                    title="Excel 3 onglets : matrice, bibliographie, concepts"
+                  >
+                    <Download className="h-3 w-3" />
+                    XLSX
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 text-[11px]"
+                    disabled={filteredLibrary.length === 0 && library.length === 0}
+                    onClick={() => handleExport("docx", { style: bibStyle, annotated: true })}
+                    title="Word : fiches + bibliographie formatée"
+                  >
+                    <Download className="h-3 w-3" />
+                    DOCX
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 text-[11px]"
+                    disabled={filteredLibrary.length === 0 && library.length === 0}
+                    onClick={() => handleExport("anki")}
+                    title="Deck Anki des cartes Q/R"
+                  >
+                    <Download className="h-3 w-3" />
+                    ANKI
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 text-[11px]"
+                    disabled={filteredLibrary.length === 0 && library.length === 0}
+                    onClick={() => handleExport("json")}
+                    title="Sauvegarde JSON restaurable"
+                  >
+                    <Download className="h-3 w-3" />
+                    JSON
+                  </Button>
                 </div>
+                {selectedIds.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 gap-1.5 text-[11px]"
+                    onClick={clearSelection}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Désélectionner
+                  </Button>
+                )}
                 <Button
                   type="button"
                   size="sm"
@@ -1567,6 +2167,30 @@ export function FlashcardsPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
+                        <TableHead className="w-[36px]" aria-label="Sélection">
+                          <Checkbox
+                            checked={
+                              filteredLibrary.length > 0 &&
+                              filteredLibrary.every((c) => selectedIds.includes(c.id))
+                            }
+                            onCheckedChange={(v) => {
+                              if (v === true) {
+                                setSelectedIds(
+                                  Array.from(
+                                    new Set([...selectedIds, ...filteredLibrary.map((c) => c.id)])
+                                  ).slice(0, 12)
+                                );
+                              } else {
+                                setSelectedIds(
+                                  selectedIds.filter(
+                                    (id) => !filteredLibrary.some((c) => c.id === id)
+                                  )
+                                );
+                              }
+                            }}
+                            aria-label="Tout sélectionner"
+                          />
+                        </TableHead>
                         <TableHead className="w-[230px]">Étude / Auteurs</TableHead>
                         <TableHead>Qualité &amp; n</TableHead>
                         <TableHead>Méthodologie</TableHead>
@@ -1578,6 +2202,13 @@ export function FlashcardsPage() {
                     <TableBody>
                       {filteredLibrary.map((card) => (
                         <TableRow key={card.id} className="align-top">
+                          <TableCell>
+                            <Checkbox
+                              checked={selectedIds.includes(card.id)}
+                              onCheckedChange={() => toggleSelectCard(card.id)}
+                              aria-label={`Sélectionner ${card.title.slice(0, 40)}`}
+                            />
+                          </TableCell>
                           <TableCell className="max-w-[230px]">
                             <div className="font-semibold">{card.title}</div>
                             <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -1635,6 +2266,53 @@ export function FlashcardsPage() {
             </CardContent>
           </Card>
         </div>
+      )}
+
+      {/* ════════ SOUS-VUE 4 : COMPARER (v2, S12) ════════ */}
+      {subView === "compare" && (
+        selectionLoading ? (
+          <Card>
+            <CardContent className="flex items-center justify-center gap-2 p-10 text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Chargement des fiches sélectionnées…
+            </CardContent>
+          </Card>
+        ) : selectionCards.length >= 2 ? (
+          <StudyComparisonPanel cards={selectionCards} />
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
+              <GitCompareArrows className="h-8 w-8 text-muted-foreground" />
+              <h3 className="text-sm font-semibold">Comparer 2 à N études côte-à-côte</h3>
+              <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+                Cochez au moins deux fiches dans la bibliothèque (colonne de gauche), puis
+                revenez ici : concepts communs vs spécifiques, barres de qualité, tableau
+                critère par critère et synthèse transversale prête à citer.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 text-xs"
+                onClick={() => setSubView("library")}
+              >
+                <Library className="h-3.5 w-3.5" />
+                Aller à la bibliothèque
+              </Button>
+            </CardContent>
+          </Card>
+        )
+      )}
+
+      {/* ════════ SOUS-VUE 5 : BIBLIOGRAPHIE 1-CLIC (v2, S13) ════════ */}
+      {subView === "bibliography" && (
+        <BibliographyPanel
+          activeCard={activeCard}
+          savedCardId={savedCardId}
+          selectionCards={selectionCards}
+          selectedCount={selectedIds.length}
+          onDownload={downloadUrl}
+        />
       )}
 
       {/* Boîte de dialogue : synthèse copiable */}

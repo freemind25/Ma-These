@@ -46,6 +46,17 @@ export interface ComparativeClaim {
   sentence: string;
   citedContext: string[];
   section: string;
+  start?: number;
+  end?: number;
+}
+
+/** Point clé avec offsets exacts dans le texte intégral — saut direct « Localiser » (v2). */
+export interface HighlightEntry {
+  text: string;
+  section: string;
+  start: number;
+  end: number;
+  spotlightId?: string;
 }
 
 export interface ExtractedReference {
@@ -55,6 +66,7 @@ export interface ExtractedReference {
   authors: string;
   year: string;
   title: string;
+  venue?: string;
   doi?: string;
   arxivId?: string;
   scholarUrl: string;
@@ -94,6 +106,27 @@ export interface StructuredSectionSummary {
   wordCount: number;
 }
 
+/** Carte Q/R de révision active (v2 — deck retournable, export Anki). */
+export interface StudyQaCard {
+  id: string;
+  category: 'Concept' | 'Méthode' | 'Résultat' | 'Limite' | 'Comparaison';
+  question: string;
+  answer: string;
+}
+
+/** Styles de citation — Bibliographie 1-clic (v2). */
+export type CitationStyle = 'apa7' | 'mla9' | 'chicago' | 'harvard' | 'ieee' | 'vancouver';
+
+/** Rapport de comparaison transversale de N études (v2 — vue « Comparer »). */
+export interface StudyComparisonReport {
+  cards: ScholarcyFlashcard[];
+  sharedConcepts: string[];
+  uniqueConceptsByCard: Record<string, string[]>;
+  avgQualityScore: number;
+  highestQualityCardId: string;
+  synthesisNarrative: string;
+}
+
 export interface ScholarcyAnalyzeOptions {
   readingStyle: EnhanceReadingStyle;
   highlightCount: number; // 3 à 10
@@ -116,17 +149,23 @@ export interface ScholarcyFlashcard {
   readingStyle: EnhanceReadingStyle;
   focusTopics: string[];
 
+  // Métadonnées de provenance (v2)
+  sourceFormat: string; // pdf, docx, pptx, tex, html, md, txt, url, bib, ris…
+  sourceUrl?: string;
+
   // Cœur de la flashcard Scholarcy
   synopsis: string;
   enhancedSummary: string;
   literatureReviewSnippet: string;
   highlights: string[];
+  highlightEntries: HighlightEntry[];
   keyConcepts: KeyConceptItem[];
   sections: StructuredSectionSummary[];
 
   // Analyse : Robo-Highlighter / Spotlight / Analyse comparative / Qualité
   spotlight: SpotlightItem[];
   comparativeClaims: ComparativeClaim[];
+  studyDesign: string;
   qualityScore: number;
   qualitySignals: ResearchQualitySignal[];
   sampleSizeDetected: string;
@@ -134,6 +173,9 @@ export interface ScholarcyFlashcard {
   limitationsSummary: string;
   methodsSummary: string;
   findingsSummary: string;
+
+  // Révision active (v2)
+  studyCards: StudyQaCard[];
 
   // Organisation : références, tableaux & figures, notes utilisateur
   references: ExtractedReference[];

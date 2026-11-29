@@ -1,6 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
 // Flashcards Scholarcy — Exports Markdown / BibTeX / RIS / CSV
 // Port clean-room des exporteurs scholarcy, adaptés ThesisFrame.
+// v2 (FLASHCARD-V2-20261129-AB) : exports en masse dédupliqués,
+// métadonnées format/plan d'étude, sourceUrl dans le RIS.
 // ═══════════════════════════════════════════════════════════════
 
 import type { ScholarcyAnalyzeOptions, ScholarcyFlashcard } from './types';
@@ -55,8 +57,10 @@ export function exportFlashcardMarkdown(card: ScholarcyFlashcard): string {
     `authors: "${card.authors.replace(/"/g, '\\"')}"`,
     `year: "${card.year}"`,
     `folder: "${card.folder}"`,
+    `format: "${card.sourceFormat ?? 'md'}"`,
     `quality_score: ${card.qualityScore}`,
     `sample_size: "${card.sampleSizeDetected}"`,
+    `study_design: "${(card.studyDesign ?? '').replace(/"/g, '\\"')}"`,
     `tags: [scholarcy-flashcard, thesisframe]`,
     '---',
   ].join('\n');
@@ -94,7 +98,7 @@ export function exportFlashcardMarkdown(card: ScholarcyFlashcard): string {
   return `${frontmatter}
 
 # ${card.title}
-> **Auteurs :** ${card.authors} (${card.year}) · **Score qualité :** ${card.qualityScore}/100 · **Échantillon :** ${card.sampleSizeDetected}
+> **Auteurs :** ${card.authors} (${card.year}) · **Plan :** ${card.studyDesign ?? '—'} · **Qualité :** ${card.qualityScore}/100 · **Échantillon :** ${card.sampleSizeDetected}
 
 ## Synopsis
 ${card.synopsis}
@@ -129,39 +133,69 @@ ${refsMd}
 }
 
 /**
+ * Export en masse : compendium Markdown structuré (N fiches).
+ */
+export function exportBulkMarkdown(cards: ScholarcyFlashcard[]): string {
+  return cards.map((c) => exportFlashcardMarkdown(c)).join('\n\n---\n\n');
+}
+
+/**
  * Export flashcard + citations extraites en BibTeX (.bib pour Zotero, Mendeley, LaTeX).
  */
 export function exportReferencesBibTeX(card: ScholarcyFlashcard): string {
+  return exportBulkBibTeX([card]);
+}
+
+/**
+ * Export en masse BibTeX dédupliqué (N fiches + leurs références citées) — v2.
+ */
+export function exportBulkBibTeX(cards: ScholarcyFlashcard[]): string {
   const entries: string[] = [];
+  const seenKeys = new Set<string>();
+  const uniqueKey = (base: string) => {
+    let k = base || 'ref';
+    let n = 2;
+    while (seenKeys.has(k)) {
+      k = `${base}_${n++}`;
+    }
+    seenKeys.add(k);
+    return k;
+  };
 
-  const mainKey =
-    (card.authors
-      .split(/[,\s]+/)[0]
-      ?.toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z]/g, '') || 'paper') + card.year;
+  for (const card of cards) {
+    const mainSurname =
+      card.authors
+        .split(/[,\s]+/)[0]
+        ?.toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z]/g, '') || 'paper';
 
-  entries.push(
-    `@article{${mainKey},
+    const mainKey = uniqueKey(`${mainSurname}${card.year}`);
+    entries.push(
+      `@article{${mainKey},
   author  = {${card.authors}},
   title   = {${card.title}},
   year    = {${card.year}},
-  note    = {Synthèse générée par ThesisFrame × Scholarcy (Qualité ${card.qualityScore}/100)}
+  abstract = {${card.synopsis.replace(/[{}]/g, '')}},
+  note    = {Qualité ${card.qualityScore}/100 · ${card.studyDesign ?? 'ThesisFrame × Scholarcy'}}
 }`
-  );
+    );
 
-  for (const ref of card.references) {
-    const lines = [
-      `@article{${ref.citationKey},`,
-      `  author  = {${ref.authors}},`,
-      `  title   = {${ref.title}},`,
-      `  year    = {${ref.year}},`,
-    ];
-    if (ref.doi) lines.push(`  doi     = {${ref.doi}},`);
-    if (ref.arxivId) lines.push(`  eprint  = {${ref.arxivId}},`);
-    lines.push('}');
-    entries.push(lines.join('\n'));
+    for (const ref of card.references) {
+      const k = uniqueKey(ref.citationKey);
+      const lines = [
+        `@article{${k},`,
+        `  author  = {${ref.authors}},`,
+        `  title   = {${ref.title}},`,
+        `  year    = {${ref.year}},`,
+      ];
+      if (ref.venue) lines.push(`  journal = {${ref.venue}},`);
+      if (ref.doi) lines.push(`  doi     = {${ref.doi}},`);
+      if (ref.arxivId) lines.push(`  eprint  = {${ref.arxivId}},`);
+      lines.push('}');
+      entries.push(lines.join('\n'));
+    }
   }
 
   return entries.join('\n\n') + '\n';
@@ -171,7 +205,15 @@ export function exportReferencesBibTeX(card: ScholarcyFlashcard): string {
  * Export flashcard + citations extraites en RIS (.ris pour EndNote, Zotero, Mendeley).
  */
 export function exportReferencesRIS(card: ScholarcyFlashcard): string {
+  return exportBulkRIS([card]);
+}
+
+/**
+ * Export en masse RIS dédupliqué (N fiches + références citées, sourceUrl) — v2.
+ */
+export function exportBulkRIS(cards: ScholarcyFlashcard[]): string {
   const blocks: string[] = [];
+  const seenTitles = new Set<string>();
 
   const buildRisBlock = (
     title: string,
@@ -193,12 +235,32 @@ export function exportReferencesRIS(card: ScholarcyFlashcard): string {
     return lines.join('\n');
   };
 
-  blocks.push(buildRisBlock(card.title, card.authors, card.year, card.synopsis));
+  const pushUnique = (
+    title: string,
+    authors: string,
+    year: string,
+    abstractText?: string,
+    doi?: string,
+    url?: string
+  ) => {
+    const sig = title.toLowerCase().slice(0, 50);
+    if (seenTitles.has(sig)) return;
+    seenTitles.add(sig);
+    blocks.push(buildRisBlock(title, authors, year, abstractText, doi, url));
+  };
 
-  for (const ref of card.references) {
-    blocks.push(
-      buildRisBlock(ref.title, ref.authors, ref.year, undefined, ref.doi, ref.openAccessUrl ?? ref.scholarUrl)
-    );
+  for (const card of cards) {
+    pushUnique(card.title, card.authors, card.year, card.synopsis, undefined, card.sourceUrl);
+    for (const ref of card.references) {
+      pushUnique(
+        ref.title,
+        ref.authors,
+        ref.year,
+        undefined,
+        ref.doi,
+        ref.openAccessUrl ?? ref.scholarUrl
+      );
+    }
   }
 
   return blocks.join('\n\n') + '\n';
@@ -220,6 +282,8 @@ export function exportLiteratureMatrixCSV(cards: ScholarcyFlashcard[]): string {
     'Année',
     'Dossier',
     'Langue',
+    'Format',
+    'Plan d\u2019étude',
     'Score Qualité (/100)',
     'Échantillon',
     'Métriques détectées',
@@ -237,6 +301,8 @@ export function exportLiteratureMatrixCSV(cards: ScholarcyFlashcard[]): string {
     c.year,
     c.folder,
     c.language.toUpperCase(),
+    (c.sourceFormat ?? 'md').toUpperCase(),
+    c.studyDesign ?? '—',
     c.qualityScore,
     c.sampleSizeDetected,
     c.metricsDetected.join(' ; '),
