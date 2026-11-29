@@ -4079,3 +4079,17 @@ Work Log:
 
 Stage Summary:
 - Les 35 échecs préexistants sont corrigés à la racine — tests alignés sur les évolutions applicatives documentées (gatewayFetch, codecraftapi, glm-5.2, maxTokens 200, mapping C2-E2) : 1 671/1 671 verts, lint 0, tsc baseline intacte, réseau réel éliminé de la suite. Aucun fichier applicatif modifié. Delta cumulé commité localement ; push Ma-These en attente de jeton (credentials effacés par l'environnement, récurrence connue).
+
+---
+Task ID: TESTS-FIX-20261129-W (suite livraison — delta de trace, à pousser à la prochaine livraison comme au cycle U)
+Agent: orchestrateur
+
+Work Log (livraison) :
+- FÉTCH ANONYME du tip distant (protocole git, hors quota REST) : import-thesisframe-2026-11-26 = 950f52a — chaîne distante INTACTE (…→ 1e60185 → a6401b7 → … → df1570a → bfce610 → 950f52a) ; main propriétaire 3e3acb6d intacte. AUCUNE réécriture sandbox cette fois : les SHAs locaux pré-divergence sont sur le distant.
+- DIVERGENCE MESURÉE à la merge-base 1e60185 : distant = +7 commits de traçabilité S/T/U ; local = +1 commit c6ece89 (V+W). Diff 950f52a→c6ece89 analysé ligne à ligne : c6ece89 est un SUR-ENSEMBLE strict du contenu distant — les 96 lignes « côté distant » sont toutes du contenu périmé localement supplanté (vieilles assertions mockFetch, KNOWLEDGE_CORE_VERSION 2026-11-28, import ResourcesSection retiré) ; zéro trace S/T/U absente du local (capturée par le commit).
+- RECONSTRUCTION FF (protocole U, plumbing, zéro perte) : ca78c92 = commit-tree(arbre EXACT de c6ece89, parent 950f52a). Vérifications : diff ca78c92↔c6ece89 VIDE ; 950f52a ancêtre de ca78c92 (FF_OK).
+- MAIN RÉALIGNÉE : main = ca78c92 (SHAs normalisés avec le distant, contenu inchangé, arbre propre 0 delta). Le push `git push https://<token>@github.com/freemind25/Ma-These.git main:import-thesisframe-2026-11-26` est PRÊT et sera un fast-forward pur.
+- PUSH BLOQUÉ (documenté) : credentials effacés par le reset environnement — /home/z/.gh-askpass.sh ABSENT (récurrence worklog 2218/2240), .env réduit à DATABASE_URL, aucun credential résident ; tentative `git push` → « could not read Username » (lecture anonyme OK, push = auth requise). Aucune valeur de jeton à jour dans le dépôt.
+
+Stage Summary:
+- Livraison en état « push-ready » : ca78c92 vérifié FF sur le tip distant 950f52a, contenu = c6ece89 exact (V+W+traces S/T/U), main propriétaire intouchée. Seule la commande authentifiée de push reste à exécuter dès que le propriétaire fournit un jeton (récurrence connue de perte de credentials).
