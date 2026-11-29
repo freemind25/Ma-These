@@ -4106,3 +4106,20 @@ Work Log (livraison exécutée) :
 
 Stage Summary:
 - Livraison Ma-These exécutée : branche de travail import-thesisframe-2026-11-26 avancée en fast-forward de 950f52a à feebe84 — commit cumulé Scholia + DAS + ce cycle livré, tests 1 671/1 671 verts, jeton reinstallé dans le triple stockage (.env / .env.local / remote).
+
+---
+Task ID: RESTAUR-20261129-X (post-reset — jeton fourni, réalignement sur la livraison)
+Agent: orchestrateur
+
+Task: Second reset environnement de la journée détecté au rapport de situation — jeton fourni par le propriétaire, termine la boucle : restauration triple stockage + réalignement local sur le tip livré.
+
+Work Log:
+- RE-COMPROBATION RESET : main locale restaurée par l'environnement à 1e60185 (ère pré-divergence) ; ODB locale sans les objets livrés (ca78c92/f039d37/feebe84/d5c027b = « Not a valid object name ») ; worktree conservé avec les 39 fichiers à jour en modifications non commitées ; credentials à nouveau effacés (.env sans jeton, .env.local ABSENT, remote = ThesisFrame.git, upload/ recréé sans le jeton).
+- DISTANT INTACT : ls-remote — import-thesisframe-2026-11-26 = d5c027b (livraison intouchée), main propriétaire 3e3acb6d.
+- JETON RESTAURÉ (triple stockage) : upload/finegrain-mathese-2.txt (93 car.) → .env (GITHUB_REPO_TOKEN), .env.local (recréé), remote origin authentifié.
+- ZÉRO DÉRIVE MESURÉ : `git diff origin/import-thesisframe-2026-11-26` sur le worktree = VIDE (byte-identique au tip livré) — preuve que le contenu livré est exactement celui conservé localement.
+- RÉALIGNEMENT : `git reset --hard origin/import-thesisframe-2026-11-26` — main locale = d5c027b, chaîne complète restaurée (bfce610 DAS → 950f52a → ca78c92 LIVRAISON-W → f039d37 → feebe84 → d5c027b), status propre, zéro perte (aucun contenu local hors distant).
+- VALIDATION POST-RESTAURATION : suite vitest 79/79 fichiers / 1 671/1 671 verts ; Next.js :3000 HTTP 200 ; Scholia :3020 relancée et vérifiée (ok:true, 13 modes).
+
+Stage Summary:
+- Récupération complète après second reset : jeton reinstalle (triple stockage), main locale réalignée sur le tip livré d5c027b avec zéro dérive de contenu (diff vide), suite verte 1 671/1 671, services redémarrés. La livraison du commit cumulé (Scholia + DAS + cycles V/W) demeure sur GitHub, inchangée.
