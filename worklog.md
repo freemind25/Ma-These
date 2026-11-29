@@ -4139,3 +4139,24 @@ Work Log:
 
 Stage Summary:
 - Recette de la fonctionnalité Ressources pédagogiques exécutée en lecture seule : 7/7 PASS, aucun écart bloquant, zéro code modifié. Rapport + captures livrés dans le dépôt ; le volet « essai vécu » du comportement IA reste au propriétaire.
+
+---
+Task ID: RELEASE-20261129-Z (v1.10.25)
+Agent: orchestrateur
+
+Task: Ordre du propriétaire — mettre à jour le release et le tag pour l'état livré (Scholia + DAS + cycles V/W + recette ressources).
+
+Work Log:
+- ÉTAT DE DÉPART MESURÉ : package.json/APP_VERSION = 1.10.23 mais tauri.conf.json/Cargo.toml = 1.10.9 sur la lignée livrée (les bumps desktop v1.10.22-24 ont été portés par la ligne C2 fix/c2-ecarts, hors lignée) ; tags occupés jusqu'à v1.10.24 → version cible **1.10.25** (collision de tag évitée).
+- GARDE-FOU PRÉ-CI (lecture seule) : db/urbanisme-test.db DÉSYNCHRONISÉE (exit 2, ResearchProvenance + 17 ops) — jamais taguée depuis l'ajout de la table ; db/custom.db en synchro localement (bit skip-worktree S).
+- BUMP (c241d78) : package.json, APP_VERSION, tauri.conf.json, Cargo.toml = 1.10.25 (tauri-action tagName v__VERSION__ exige la synchro) + db/urbanisme-test.db resynchronisée (18 opérations, contenu préservé). Tests 1 671/1 671, lint 0.
+- RUN #40 (tag v1.10.25 → c241d78) : FAILURE au garde-fou — le blob COMMITÉ de db/custom.db (c33b698c, éra 2026-10-08) manque ResearchProvenance/EvalRun/Paper2CodeJob. Premier fix tenté : commit de la base réelle locale → REJET pre-receive GH001 (415 MB > 100 MB) → commit annulé sans toucher la base vive (reset --soft + restore --staged + restore bit S).
+- FIX RETENU (892c3bb, design respecté) : le blob tracké = snapshot historique resynchronisé au schéma (16 opérations, exit 0, 37,6 MB) via plumbing (hash-object + update-index --cacheinfo, base vive 415 MB jamais lue par git) ; bit skip-worktree restauré. Simulation du garde-fou sur les blobs de HEAD : exit 0 ×2.
+- TAG REPOINTÉ : v1.10.25 c241d78 → 892c3bb (pratique établie du cycle 1.10.23 : run #37 fail → fix ba89142 → même tag → run #38 succès).
+- RUN #41 (892c3bb) : SUCCESS ~10 min — garde-fou « custom.db : synchrone » + « urbanisme-test.db : synchrone » (logs 10:40), standalone 4451 fichiers / 190M (10:43), Rust release 3m12s, NSIS vérifié, artefact 221 001 213 octets (10:48).
+- ASSETS VALIDÉS : 1 asset — Ma.These_1.10.25_x64-setup.exe 220 948 599 octets (taille = déclaration exacte), SHA256 63b782e1eb5e4515e0b761353aa8befa494dbc5386f05e8a0d3cd80025fcc85e. Chaîne de confiance : run head_sha = tag peel = 892c3bb (API) ; arbre du tag contient knowledge-core-version.ts (2026-11-28-b), package.json 1.10.25.
+- ÉCART DOCUMENTÉ — SIGNATURE UPDATER NON PRODUITE : la config de signature n'existe plus dans le dépôt actuel (ni createUpdaterArtifacts/pubkey dans tauri.conf.json, ni secret TAURI_SIGNING_PRIVATE_KEY référencé par le workflow) ; les drafts signées s'arrêtent à v1.10.15 (octobre). Restauration possible à la demande du propriétaire (nécessite SA clé privée).
+- PUBLICATION : draft un-draftée via API → https://github.com/freemind25/Ma-These/releases/tag/v1.10.25 (2026-11-29 10:52Z) ; main propriétaire 3e3acb6d toujours intouchée.
+
+Stage Summary:
+- Release v1.10.25 publiée depuis la branche livrée : bump 4 fichiers alignés, deux bases resynchronées au schéma (urbanisme-test 18 ops ; custom.db = blob historique resynchronisé, base vive 415 MB hors Git par design, limite GitHub respectée), run #40 échec garde-fou → run #41 succès, installeur NSIS 220 MB publié avec SHA256 consigné. Signature updater non produite — écart documenté, clé privée détenue par le propriétaire.
