@@ -4105,4 +4105,4 @@ Work Log (livraison exécutée) :
 - PUSH EXÉCUTÉ : `git push origin main:import-thesisframe-2026-11-26` — fast-forward pur (jamais force), main propriétaire 3e3acb6d intouchée. Contenu livré : Scholia (mini-services/scholia — service 13 modes, port 3020) + DAS (INGESTION-DAS-20261128-T, bfce610) + cycle V (RESS-PEDAGO noyau 2026-11-28-b) + cycle W (correction des 35 échecs de tests + traces).
 
 Stage Summary:
-- Livraison Ma-These exécutée : branche de travail import-thesisframe-2026-11-26 avancée en fast-forward de 950f52a à <tip-post-push> — commit cumulé Scholia + DAS + ce cycle livré, tests 1 671/1 671 verts, jeton reinstallé dans le triple stockage (.env / .env.local / remote).
+- Livraison Ma-These exécutée : branche de travail import-thesisframe-2026-11-26 avancée en fast-forward de 950f52a à feebe84 — commit cumulé Scholia + DAS + ce cycle livré, tests 1 671/1 671 verts, jeton reinstallé dans le triple stockage (.env / .env.local / remote).
