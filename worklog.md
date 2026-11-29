@@ -4197,3 +4197,19 @@ Work Log:
 
 Stage Summary:
 - Mise à jour v2 de flashcards-scholarcy intégrée dans ThesisFrame sans aucune redondance : plan d'étude + 8 signaux, cartes Q/R révision active + Anki, comparateur d'études côte-à-côte, bibliographie 1-clic 6 styles annotables, exports Office (docx/xlsx)/Anki/JSON avec restauration, import direct pptx/tex/html/bib/ris + URL/arXiv avec garde SSRF, import en lot avec progression, Localiser, confort de lecture. Recette 11/11 PASS, suite 1 671/1 671, lint 0, 0 migration Prisma, registre knowledge-core inchangé. Livraison en fast-forward sur import-thesisframe-2026-11-26, main propriétaire 3e3acb6d intouchée.
+
+---
+Task ID: FLASHCARD-V2-VERIFY-20261129-AC
+Agent: orchestrateur
+
+Task: Reprise post-réinitialisation du sandbox (quatrième du jour) — le propriétaire a répondu « oui » ; constat que la session précédente avait DÉJÀ livré FLASHCARD-V2-20261129-AB (3b3d756) et RELEASE-20261129-Z ; remise en service + re-vérification navigateur du module flashcards v2 avant rapport.
+
+Work Log:
+- RESTAURATION : refs repliées (HEAD 1e60185 base sandbox, remote ThesisFrame, token absent de .env/.env.local/remote) ; jeton réinstallé aux trois emplacements ; fetch → tip 3b3d756 (FLASHCARD-V2-20261129-AB déjà présent côté distant) ; git reset --hard refusé par le blob géant db/custom.db (435 MB, fichier effacé puis restauré par le reset) → HEAD 3b3d756, zéro dérive (diff vs origin : 0 ligne).
+- RELEASE CONFIRMÉ (API) : v1.10.25 id 462275148, draft=False, published 2026-11-29T10:52Z, asset Ma.These_1.10.25_x64-setup.exe 220 948 599 octets ; tag v1.10.25 → 892c3bb. La liste « releases?per_page=3 » de l'API n'affichait que v1.10.13-15 (artefact de tri), requête directe /releases/tags/v1.10.25 → 200.
+- MAINTENANCE : serveur Next.js et Scholia relancés (le sandbox a tué deux lancements détachés avant stabilisation via sous-shell + polling) ; Scholia 13 modes, Next 200.
+- RE-VÉRIFICATION NAVIGATEUR (agent-browser, golden path v2) : module « Flashcards Scholarcy » ouvert — 5 sous-vues présentes (Flashcard & import / Spotlight / Comparer / Bibliographie / Bibliothèque & matrice) ; fiche générée depuis un article IMRaD collé (essai contrôlé randomisé, n=120) : onglets Synopsis & concepts, Sections IMRaD (4), Comparative & qualité, **Révision Q/R (5)**, Références & tableaux, Prompt ; carte Q/R « Quel protocole méthodologique est employé… » avec flip QUESTION↔RÉPONSE effectif ; bouton Exporter vers Anki (.tsv) présent ; sous-vue Comparer (« Comparer 2 à N études côte-à-côte ») ; sous-vue Bibliographie — 6 styles confirmés (APA 7, MLA 9, Chicago 17, Harvard, IEEE, Vancouver), reformatage IEEE vérifié (« [1] Auteur(s) non spécifié(s), "Résumé," 2026. »), boutons Copier/Word/BibTeX/RIS.
+- RESPONSIVE + CONSOLE : 390 px propre (sous-vues empilées, panneau Bibliographie complet), footer sticky vérifié (bottom 900 ≤ viewport) ; 0 erreur console JS, 0 erreur dev.log. Captures : test-snapshots/flashv2-verify-desktop.png, flashv2-verify-mobile.png.
+
+Stage Summary:
+- Tout le périmètre demandé était déjà livré par la session précédente (v1 AA, release v1.10.25 Z, v2 AB — tous poussés) ; cette entrée ne porte que la remise en service post-reset, la preuve API du release et la re-vérification navigateur du golden path v2 (10/10 PASS). Aucun changement de code. Push fast-forward main:import-thesisframe-2026-11-26, owner main 3e3acb6d intouché.
