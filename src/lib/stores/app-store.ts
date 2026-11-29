@@ -54,7 +54,8 @@ export type ViewId =
   | "soutenance"
   | "atelier-scholia"
   | "brouillon-chapitre"
-  | "ressources";
+  | "ressources"
+  | "flashcards";
 
 export type NavCategory =
   | "_pinned"   // toujours visible en haut (dashboard, editor)
@@ -275,6 +276,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     label: "Atelier Scholia",
     icon: "Library",
     description: "Atelier déterministe : recherche fédérée (OpenAlex, arXiv, PubMed), revue sourcée [n], lecture de PDF et exports",
+    badge: "Déterministe",
+    category: "recherche",
+  },
+  {
+    id: "flashcards",
+    label: "Flashcards Scholarcy",
+    icon: "Highlighter",
+    description: "Fiches de synthèse scientifique : Robo-Highlighter, analyse comparative, qualité /100 et matrice de littérature",
     badge: "Déterministe",
     category: "recherche",
   },

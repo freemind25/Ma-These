@@ -696,3 +696,37 @@ model Paper2CodeJob {
   @@index([createdAt])
   @@index([status])
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Flashcards Scholarcy — fiches de synthèse scientifique (cycle
+// flashcards-scholarcy). Fiche générée par le moteur NLP local
+// déterministe (src/lib/flashcards/engine.ts) sur un article collé
+// ou un document importé. Patron JSON-dans-String :
+//   options  : JSON ScholarcyAnalyzeOptions (style, highlights, topics…)
+//   analysis : JSON payload complet du moteur (synopsis, highlights,
+//              sections IMRaD, spotlight, comparative, qualité, refs…)
+// sourceText : instantané immuable du texte analysé — garantit la
+//   validité des offsets Spotlight même si le document source évolue.
+model Flashcard {
+  id            String   @id @default(cuid())
+  thesisId      String?
+  importedDocId String? // provenance optionnelle : ImportedDoc analysé
+  title         String
+  authors       String   @default("")
+  year          String   @default("")
+  language      String   @default("fr") // fr | en
+  folder        String   @default("Général")
+  notes         String   @default("")
+  sourceText    String   @default("")
+  wordCount     Int      @default(0)
+  qualityScore  Int      @default(0) // dénormalisé (tri/filtre matrice)
+  options       String   @default("{}")
+  analysis      String   @default("{}")
+  engineUsed    String   @default("local") // local | llm
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([thesisId])
+  @@index([folder])
+  @@index([importedDocId])
+}

@@ -56,6 +56,7 @@ import { VeilleAcademiquePage } from "@/modules/veille-academique/veille-academi
 import { SoutenancePage } from "@/modules/soutenance/soutenance-page";
 import { AtelierScholiaPage } from "@/modules/atelier-scholia/atelier-scholia-page";
 import { RessourcesPage } from "@/modules/ressources/ressources-page";
+import { FlashcardsPage } from "@/modules/flashcards/flashcards-page";
 import {
   SidebarProvider,
   SidebarInset,
@@ -163,6 +164,8 @@ function CurrentView() {
       return <AtelierScholiaPage />;
     case "ressources":
       return <RessourcesPage />;
+    case "flashcards":
+      return <FlashcardsPage />;
     default:
       return <DashboardPage />;
   }

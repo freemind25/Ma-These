@@ -39,6 +39,7 @@ import {
   Languages,
   Lightbulb,
   Zap,
+  Highlighter,
   ChevronDown,
   type LucideIcon,
 } from "lucide-react";
@@ -73,6 +74,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Compass, FileCheck, ShieldCheck, SpellCheck, FileDown, Scale, GitFork, Type,
   Briefcase, GitCompareArrows, PanelLeftOpen, PenTool, Brain, BookOpenText,
   MapPin, FileCode2, Stamp, Binoculars, Languages, Lightbulb, Zap, GraduationCap,
+  Highlighter,
 };
 
 function NavIcon({ name, className }: { name: string; className?: string }) {
