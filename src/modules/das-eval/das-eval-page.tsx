@@ -32,6 +32,7 @@ import {
   reportToMarkdown,
 } from "@/lib/das-eval/engine";
 import { DAS_EVAL_FAMILY_META, type DasEvalReport } from "@/lib/das-eval/types";
+import { DasEvalHelpDialog } from "./das-eval-help-dialog";
 
 const EXEMPLE = `# Revue de littérature : mécanismes de mémoire pour les agents LLM
 
@@ -189,17 +190,20 @@ export function DasEvalPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">
       {/* En-tête */}
-      <div className="space-y-1">
-        <h1 className="flex items-center gap-2 text-xl font-semibold md:text-2xl">
-          <Gauge className="h-5 w-5 text-primary" />
-          Audit Survey (DAS)
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Grille <strong>DAS-Eval</strong> — 16 critères sur 4 familles (citation équilibrée,
-          artefacts, synthèse taxonomique, rédaction hiérarchique), échelle 1–5. Évaluation
-          <strong> locale déterministe</strong> : sans appel IA, sans réseau — mêmes entrées,
-          mêmes sorties. Inspirée de DAS-Bench/DAS-Eval (Xu et al., arXiv 2608.18034).
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="flex items-center gap-2 text-xl font-semibold md:text-2xl">
+            <Gauge className="h-5 w-5 text-primary" />
+            Audit Survey (DAS)
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Grille <strong>DAS-Eval</strong> — 16 critères sur 4 familles (citation équilibrée,
+            artefacts, synthèse taxonomique, rédaction hiérarchique), échelle 1–5. Évaluation
+            <strong> locale déterministe</strong> : sans appel IA, sans réseau — mêmes entrées,
+            mêmes sorties. Inspirée de DAS-Bench/DAS-Eval (Xu et al., arXiv 2608.18034).
+          </p>
+        </div>
+        <DasEvalHelpDialog />
       </div>
 
       <Tabs defaultValue="entree">
