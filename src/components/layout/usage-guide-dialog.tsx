@@ -106,7 +106,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
               <strong>Ma Thèse</strong> est votre environnement de travail doctoral
               tout-en-un. Il regroupe tous les outils nécessaires pour mener votre
               thèse de A à Z : rédaction, recherche bibliographique, méthodologie,
-              IA, export, et 24 fournisseurs IA gratuits.
+              IA, export, et 27 fournisseurs IA en 6 catégories.
             </p>
             <div className="rounded-lg border bg-muted/50 p-3 space-y-2">
               <p className="text-sm font-medium flex items-center gap-2">
@@ -147,7 +147,7 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
         content: (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Ma Thèse fonctionne avec <strong>24 fournisseurs IA</strong> organisés en 5 catégories.
+              Ma Thèse fonctionne avec <strong>27 fournisseurs IA</strong> organisés en 6 catégories.
               Pour activer les fonctions IA (rédaction, RAG, Article → Code…),
               vous devez sélectionner un fournisseur dans ⚙️ → Fournisseur IA.
             </p>
@@ -167,12 +167,13 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
             </div>
             <Separator />
             <div className="space-y-2">
-              <p className="text-sm font-medium">5 catégories de fournisseurs :</p>
+              <p className="text-sm font-medium">6 catégories de fournisseurs :</p>
               <div className="space-y-2 text-xs text-muted-foreground">
                 <p><span className="font-medium">SDK Natif</span> — Z.ai intégré, aucune clé.</p>
-                <p><span className="font-medium">Premium</span> — OpenAI, Anthropic, Mistral, RoutesMe.</p>
+                <p><span className="font-medium">Premium</span> — OpenAI, Anthropic, Mistral, RoutesMe, KiraAI, CodeCraftAPI.</p>
                 <p><span className="font-medium">Gratuit</span> — Google Gemini, Groq, Cerebras, GitHub Models, HuggingFace, NVIDIA, Cohere, SiliconFlow, Cloudflare.</p>
-                <p><span className="font-medium">Agrégateurs gratuits</span> — OpenRouter, Pollinations, Kilo, Routeway, AINative, Aion, Requesty, SEA-LION.</p>
+                <p><span className="font-medium">Agrégateurs gratuits</span> — OpenRouter, Pollinations, Kilo, Routeway, AINative, Aion, Requesty, SEA-LION, TokenRouter.</p>
+                <p><span className="font-medium">Gateway</span> — OmniRoute (passerelle auto-hébergée).</p>
                 <p><span className="font-medium">Personnalisé</span> — Toute API compatible OpenAI.</p>
               </div>
             </div>

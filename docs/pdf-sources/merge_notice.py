@@ -17,7 +17,7 @@ for p in w.pages:
 w.add_metadata({
     "/Title": "Notice d'utilisation — Ma Thèse",
     "/Author": "Z.ai",
-    "/Subject": "Manuel utilisateur de l'application Ma Thèse (ThesisFrame) v1.10.8",
+    "/Subject": "Manuel utilisateur de l'application Ma Thèse (ThesisFrame) v1.10.25",
     "/Creator": "Z.ai",
 })
 with open(OUT, "wb") as f:

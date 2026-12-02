@@ -85,3 +85,4 @@ scripts/*
 
 # helper authentification git local (PAT, jamais commite)
 .gh-askpass.sh
+.pdfbuild/

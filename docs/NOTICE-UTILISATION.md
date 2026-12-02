@@ -3,13 +3,13 @@
 | | |
 |---|---|
 | **Produit** | Ma Thèse (ThesisFrame) — plateforme IA de rédaction de thèses et mémoires |
-| **Version documentée** | 1.10.8 |
-| **Date** | 28 septembre 2026 |
+| **Version documentée** | 1.10.25 |
+| **Date** | 2 décembre 2026 |
 | **Audience** | Utilisateurs finaux : doctorants, étudiants de master, encadrants |
 | **Compléments** | Note de présentation : `docs/NOTE-PRESENTATION.md` · Guide intégré : menu **?** de l'en-tête |
 | **Méthode** | Document rédigé d'après le code source de l'application — les libellés entre guillemets sont ceux affichés à l'écran |
 
-> Cette notice décrit **les 46 modules de l'application, un par un**, avec leur usage pas à pas. Utilisez la table des matières ci-dessous pour naviguer ; dans l'application, la recherche de la barre latérale reste le moyen le plus rapide d'ouvrir un module.
+> Cette notice décrit **les 51 modules de l'application, un par un**, avec leur usage pas à pas. Utilisez la table des matières ci-dessous pour naviguer ; dans l'application, la recherche de la barre latérale reste le moyen le plus rapide d'ouvrir un module.
 
 ---
 
@@ -35,7 +35,7 @@
 
 ### 1.1 Application de bureau (Windows 10/11 x64) — recommandé
 
-1. Téléchargez `Ma.These_1.10.8_x64-setup.exe` depuis la page **Releases** du dépôt GitHub.
+1. Téléchargez `Ma.These_1.10.25_x64-setup.exe` depuis la page **Releases** du dépôt GitHub.
 2. Exécutez l'installeur — **aucun droit administrateur n'est requis**.
 3. Lancez **Ma Thèse** depuis le menu Démarrer ou le raccourci bureau.
 
@@ -68,7 +68,7 @@ Au premier démarrage, le **Tableau de bord** affiche :
 
 | Zone | Rôle |
 |---|---|
-| **Barre latérale gauche** | Navigation : **46 modules** organisés en **7 catégories** (Principal, Rédaction, Structure & Planification, Recherche & Sources, Méthodologie & Vérification, IA & Outils, Export), avec **champ de recherche** « Rechercher un module… » filtrant sur les noms et descriptions |
+| **Barre latérale gauche** | Navigation : **51 modules** organisés en **7 catégories** (Principal, Rédaction, Structure & Planification, Recherche & Sources, Méthodologie & Vérification, IA & Outils, Export), avec **champ de recherche** « Rechercher un module… » filtrant sur les noms et descriptions |
 | **En-tête** | Bouton d'ouverture/fermeture de la barre latérale (Ctrl+B), fil d'Ariane « Ma Thèse › module courant », menu **Aide** (?), menu **Paramètres** (engrenage) |
 | **Contenu central** | Zone de travail du module actif |
 | **Pied de page** | Logo, version et rappel du produit |
@@ -76,7 +76,7 @@ Au premier démarrage, le **Tableau de bord** affiche :
 
 ### 2.1 Menu Aide (?)
 
-Trois entrées : « Guide d'utilisation » (guide intégré searchable en 8 catégories), « Raccourcis clavier », « À propos de Ma Thèse ».
+Rubrique **« Aide & Support »** — cinq entrées : « Guide d'utilisation » (guide intégré searchable en **9 catégories**, dont « Ateliers & Agents » pour Paper Orchestra Studio, Flashcards Scholarcy et Atelier Scholia), « Nouveautés » (journal des derniers apports : Paper Orchestra, Flashcards v2, Scholia), « Raccourcis clavier », « À propos de Ma Thèse » (version affichée), et « Rechercher les mises à jour ».
 
 ### 2.2 Menu Paramètres (engrenage)
 
@@ -112,12 +112,12 @@ Certaines entrées portent un badge : **IA** (fonction IA intégrée), **RAG** (
 
 L'IA est au cœur de l'application (rédaction, vérifications, RAG, prédictions). Menu **Paramètres** (engrenage) → « Fournisseur IA ».
 
-### 3.1 Les 26 fournisseurs supportés (dont 22 gratuits)
+### 3.1 Les 27 fournisseurs supportés
 
 | Catégorie affichée | Fournisseurs |
 |---|---|
 | **« SDK Natif »** | **Z.ai** — intégré, **aucune clé à saisir**, prêt à l'emploi (défaut) |
-| **« Premium »** (clé requise) | OpenAI, Anthropic (Claude), Mistral AI, RoutesMe (multi-modèles, offre gratuite « GLM 5.2-Free, 2 000 tokens/jour »), KiraAI (7 modèles gratuits + payants) |
+| **« Premium »** (clé requise) | OpenAI, Anthropic (Claude), Mistral AI, RoutesMe (multi-modèles, offre gratuite « GLM 5.2-Free, 2 000 tokens/jour »), KiraAI (7 modèles gratuits + payants), CodeCraftAPI |
 | **« Gratuit »** (tier gratuit) | Google Gemini, Groq, Cerebras, GitHub Models, Cloudflare Workers AI, HuggingFace Router, NVIDIA NIM, Cohere, SiliconFlow |
 | **« Agrégateurs gratuits »** | OpenRouter, Pollinations, Kilo, Routeway, AINative Studio, Aion Labs, Requesty, SEA-LION, TokenRouter |
 | **« Gateway »** | OmniRoute — passerelle IA auto-hébergée (352 fournisseurs, failover, `npx omniroute`) |
@@ -353,6 +353,22 @@ Module **Brouillon de chapitre** (badge IA, catégorie Rédaction). Là où l'As
 
 **Persistance :** le brouillon lui-même vit en mémoire de session (copiez-le avant de quitter le module) ; le contenu inséré est enregistré en base avec l'état antérieur versionné automatiquement par l'historique natif du chapitre.
 
+### 5.9 Paper Orchestra Studio — de vos matériaux bruts au manuscrit de conférence
+
+Module **Paper Orchestra Studio** (badge Multi-Agents, catégorie Rédaction). Moteur **local déterministe** — aucun appel IA requis (enrichissement optionnel) — qui transforme deux matériaux bruts, `idea.md` (idée, problème, méthodologie) et `experimental_log.md` (protocole, tableaux de résultats Markdown, ablations, limites), en **manuscrit de conférence LaTeX prêt à soumettre**.
+
+**Flux pas à pas :**
+
+1. **« 1 · Matériaux bruts »** : collez le contenu des deux fichiers (minimum 40 caractères par matériau, contrat API) ou chargez un **kit d'exemple** (« CVPR 2025 · TSAM », « ICLR 2025 · DynaKV », « ACL 2025 · MedRAG-Verify (FR) »). Sans matériaux suffisants, le bouton « Lancer les 5 agents » reste sans effet — c'est le contrat de validation.
+2. **« 2 · Configuration du pipeline »** : conférence cible parmi **5 venues** (CVPR 2025 · IEEE/CVF, ICLR 2025, NeurIPS 2025, IEEE TPAMI, ACL 2025 — contraintes rappelées : 2 colonnes, double-aveugle, pages maximum…), « Date cutoff bibliographique », « Langue du manuscrit » (Français/English), « Raffinements max » (1–3), options « Figures SVG et scripts matplotlib » et « Littérature live (Semantic Scholar / arXiv) » avec aperçu de requête.
+3. **« Lancer les 5 agents »** : le **Journal des agents** déroule les 5 stages — **Plan** (sections, tableaux, figures prévues), **Littérature** (références P0 essentielles / P1 secondaires), **Figures** (SVG colorimétrie Okabe-Ito + scripts matplotlib avec boucle de critique), **Rédaction** (LaTeX booktabs, `\cref`, `\cite` multi-clés, double-aveugle), **Raffinement** itératif.
+4. **Les 4 autoraters** notent le résultat : **AgentReview** (relecture simulée par 3 relecteurs sur 9 axes, note /10, décision Accept/Reject, méta-revue et rubrique de classement), **audit de formatage venue** (pages, anonymat, style — score /100), **Citation F1** (précision/rappel P0-P1 + traçabilité numérique : chaque chiffre du résumé lié à sa source, clés orphelines détectées), **SxS v0 vs vN** (comparaison version initiale / raffinée, delta de score).
+5. **Onglets de résultats** : Plan, Littérature & BibTeX, Figures (aperçu SVG + scripts), Manuscrit LaTeX (copiable), AgentReview, Formatage & F1, SxS.
+6. **Exports 1-clic** : **bundle Overleaf** (zip : `main.tex`, `references.bib`, figures SVG + scripts `.py`, outline/citation_map/agent_review JSON), docx, tex, bib, md.
+7. **« Historique des runs »** : rechargez ou supprimez une exécution — chaque run est persisté en base (score global et décision affichés, bouton « Rafraîchir l'historique »).
+
+> Le moteur est déterministe : mêmes entrées → mêmes sorties. L'option « Littérature live » interroge Semantic Scholar/arXiv ; si le réseau est indisponible, le pipeline se poursuit en repli local (source « none ») sans échec.
+
 ---
 
 ## 6. Recherche et sources
@@ -464,6 +480,24 @@ Module **Vérification Citations** (badge API). **2 onglets** :
 
 1. Collez le texte de vos résultats (formats détectés : `t(45) = 3.21, p < .01`, `F(2, 87) = 4.56, p = .013`, `χ²(3) = 12.4`, `r(120) = 0.35`).
 2. **« Recalculer »** → tuiles « Corrects / Incohérents / Erreurs graves », fourchette attendue par test, taille d'effet avec libellé et écriture APA suggérée.
+
+### 6.11 Atelier Scholia — atelier de recherche déterministe
+
+Module **Atelier Scholia** (catégorie Recherche & Sources, badge Déterministe ; micro-service local). Recherche académique **fédérée** (OpenAlex, arXiv, PubMed) et **13 modes de production déterministes** : « lite », « review », « slides », « figure », « grant », « poster », « peer », « manuscript », « data », « gap », « design », « polish », « pdf ». Chaque mode est reproductible — mêmes entrées, mêmes sorties — idéal pour comparer plusieurs scénarios sans variabilité IA. Les résultats sont structurés et copiables ; la santé du service est vérifiable via son endpoint de santé.
+
+### 6.12 Flashcards Scholarcy — révision active et comparaison d'études
+
+Module **Flashcards Scholarcy** (catégorie Recherche & Sources, badge Déterministe). Analysez un article, un mémoire ou un chapitre — **texte collé, fichier pptx/tex/html/bib/ris, ou URL/arXiv** (garde SSRF côté serveur) — avec **import en lot** et suivi de progression : le moteur « Résumer → Analyser → Organiser → Synthétiser → Citer » produit une fiche d'étude structurée.
+
+**Les 5 sous-vues :**
+
+- **« Flashcard & import »** — plan d'étude, sections IMRaD, analyse comparative et **8 signaux de qualité**, onglet **« Révision Q/R »** (cartes question/réponse avec flip) et **« Exporter vers Anki (.tsv) »**.
+- **« Spotlight »** — points clés filtrables, bouton **Localiser** (retour au passage exact du texte source).
+- **« Comparer »** — **2 à N études côte-à-côte** : concepts communs, tableaux juxtaposés, synthèse et score moyen /100.
+- **« Bibliographie »** — **6 styles** (APA 7, MLA 9, Chicago 17, Harvard, IEEE, Vancouver) avec reformatage à la volée, version annotée, boutons Copier / Word / BibTeX / RIS.
+- **« Bibliothèque & matrice »** — fiches persistées en base, colonnes à cocher (≤ 12), exports **Word / Excel / Anki / JSON** — le backup JSON se réimporte (**restauration** avec compteur de fiches restaurées).
+
+> **Confort de lecture** du lecteur de fiches : thèmes Papier / Sépia / Sombre, zoom A−/A+ et mode **Dyslexie** — réglages limités au module, sans affecter le reste de l'application.
 
 ---
 
@@ -709,7 +743,7 @@ Données locales ; clés API en cookie serveur sécurisé ; bandeau de transpare
 
 | Problème | Solution |
 |---|---|
-| L'IA ne répond pas | Paramètres → « Fournisseur IA » → « Tester ». Le **circuit breaker** bascule normalement tout seul ; sinon changez de fournisseur (22 gratuits). Erreur 401/403 : clé invalide — resaisissez-la. |
+| L'IA ne répond pas | Paramètres → « Fournisseur IA » → « Tester ». Le **circuit breaker** bascule normalement tout seul ; sinon changez de fournisseur (les agrégateurs gratuits — OpenRouter, Kilo, Routeway… — offrent des tiers généreux). Erreur 401/403 : clé invalide — resaisissez-la. |
 | Quota IA épuisé | Choisissez un autre fournisseur gratuit (Gemini, Groq, Cerebras…) ou votre propre clé OpenRouter. |
 | « Configurez un fournisseur IA » (Questionneur socratique) | Aucun fournisseur actif : ouvrez Paramètres → « Fournisseur IA » et sauvegardez une configuration. |
 | Une recherche académique échoue | Les API publiques (HAL, Overpass, theses.fr…) peuvent être momentanément indisponibles ; réessayez. Journaux OA continue sur la source restante avec bandeau d'avertissement. |
@@ -722,6 +756,9 @@ Données locales ; clés API en cookie serveur sécurisé ; bandeau de transpare
 | « Aucune thèse sélectionnée » (RAG, Onglet Recherche, Exports…) | Ces modules s'attachent à la thèse active : ouvrez l'Éditeur et sélectionnez votre thèse. |
 | « Le tableau pourrait être remplacé par une phrase » | C'est un verdict — pas une erreur : l'outil « Qualité d'un tableau » vous signale un tableau peu informatif. |
 | Thème illisible | Basculez en bas de la barre latérale : « Mode clair » / « Mode sombre ». |
+| « Lancer les 5 agents » (Paper Orchestra) ne fait rien | Les matériaux sont vides ou trop courts : chargez un **kit d'exemple** ou collez au moins **40 caractères** dans chacun des deux matériaux (`idea.md`, `experimental_log.md`) — c'est le contrat de validation de l'API. |
+| Import de fichier refusé (Flashcards Scholarcy) | Formats acceptés : pptx, tex, html, bib, ris (max 20 Mo, 50 items par lot) ; pour les pages web et arXiv, utilisez le champ **URL** dédié. Les fichiers PDF passent par le texte : copiez-collez le contenu. |
+| Où retrouver l'aide et les nouveautés ? | Menu **?** de l'en-tête → rubrique **« Aide & Support »** : « Guide d'utilisation » (searchable, 9 catégories), « Nouveautés », « Raccourcis clavier », « À propos », « Rechercher les mises à jour ». |
 | Bug ou comportement anormal | Guide intégré (**?**), puis dépôt GitHub (Issues). |
 
 ---
@@ -751,3 +788,7 @@ Données locales ; clés API en cookie serveur sécurisé ; bandeau de transpare
 | **Kanban / Sprint / Story** | Vocabulaire agile : tableau à colonnes, itération de travail, unité de besoin |
 | **Pré-enregistrement (COS/OSF)** | Enregistrement public d'hypothèses et de plan d'analyse *avant* la collecte de données |
 | **Circuit de la veille** | Requête HAL ou arXiv suivie automatiquement (vérification toutes les 6 heures) avec détection des nouveaux résultats |
+| **Atelier déterministe** | Module qui produit le même résultat pour les mêmes entrées, sans appel IA (Paper Orchestra, Scholia, Flashcards, statcheck) |
+| **Autorater** | Évaluateur automatique : AgentReview (relecture simulée), audit de formatage venue, Citation F1, SxS (comparaison v0/vN) |
+| **Venue** | Conférence ou revue cible d'un manuscrit (CVPR, ICLR, NeurIPS, IEEE TPAMI, ACL) avec ses règles de formatage |
+| **P0 / P1** | Classement de références : P0 = essentielles (indispensables), P1 = secondaires (complémentaires) — utilisés par la littérature et le Citation F1 de Paper Orchestra |
