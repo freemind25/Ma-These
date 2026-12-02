@@ -284,10 +284,12 @@ function scoreBSC(ctx: Ctx): DasEvalCriterionScore[] {
   // bsc-3 : synthèse multi-références
   const multiRatio = groups.groups.length === 0 ? 0 : groups.multi / groups.groups.length;
 
-  // bsc-4 : distribution équilibrée (entropie normalisée de la fréquence des refs)
+  // bsc-4 : distribution équilibrée (entropie normalisée de la fréquence des refs).
+  // Défaut honnête à 0 : sans référence citée (ou avec une seule), la distribution
+  // n'est pas évaluable — doctrine « aucune note généreuse par défaut ».
   const freq = new Map<string, number>();
   for (const r of refs) freq.set(r, (freq.get(r) || 0) + 1);
-  let entropy = 1;
+  let entropy = 0;
   let dominantShare = 1;
   if (refs.length > 0 && freq.size > 1) {
     const counts = Array.from(freq.values());
@@ -297,9 +299,6 @@ function scoreBSC(ctx: Ctx): DasEvalCriterionScore[] {
     }, 0);
     entropy = H / Math.log(counts.length);
     dominantShare = Math.max(...counts) / refs.length;
-  } else if (refs.length === 1) {
-    entropy = 0;
-    dominantShare = 1;
   }
 
   void citeRatio;
@@ -462,7 +461,7 @@ function scoreTSQ(ctx: Ctx): DasEvalCriterionScore[] {
   const coverage = Math.min(1, topSections / 6) * 0.5 + Math.min(1, yearSpan / 10) * 0.5;
 
   // tsq-2 : clarté taxonomique
-  const taxoRe = new RegExp(TAXONOMY_MARKERS.join("|"), "i");
+  const taxoRe = new RegExp(TAXONOMY_MARKERS.join("|"), "gi");
   const taxoHits = (text.match(taxoRe) || []).length;
   const depth = Math.max(...sections.map((s) => s.level), 0);
   const taxoScore = Math.max(1, Math.min(5, Math.round(taxoHits / 3) + (depth >= 3 ? 1 : 0)));
@@ -479,8 +478,8 @@ function scoreTSQ(ctx: Ctx): DasEvalCriterionScore[] {
   const orgScore = Math.max(1, Math.min(5, Math.round(ratioScore(1 - Math.min(cv, 1)) * 0.6 + ratioScore(sections.length >= 2 ? synthSections / Math.max(sections.length - 1, 1) : 0) * 0.4 + 0.4)));
 
   // tsq-4 : insight et analyse des gaps
-  const gapRe = new RegExp(GAP_MARKERS.join("|"), "i");
-  const cmpRe = new RegExp(COMPARE_MARKERS.join("|"), "i");
+  const gapRe = new RegExp(GAP_MARKERS.join("|"), "gi");
+  const cmpRe = new RegExp(COMPARE_MARKERS.join("|"), "gi");
   const gapHits = (text.match(gapRe) || []).length;
   const cmpHits = (text.match(cmpRe) || []).length;
   const gapScore = Math.max(1, Math.min(5, Math.floor(gapHits / 2) + Math.floor(cmpHits / 3)));
@@ -563,7 +562,7 @@ function scoreHDQ(ctx: Ctx): DasEvalCriterionScore[] {
 
   // hdq-3 : spécificité des affirmations
   const concreteHits = (text.match(/\b\d+(\.\d+)?\s?(%|ms|s\b|GB|Mo|Ko|tokens|points|p\s*<|F1|accuracy|BLEU|ROUGE)/gi) || []).length;
-  const vagueRe = new RegExp(VAGUE_MARKERS.join("|"), "i");
+  const vagueRe = new RegExp(VAGUE_MARKERS.join("|"), "gi");
   const vagueHits = (text.match(vagueRe) || []).length;
   const specificityScore = Math.max(1, Math.min(5, Math.floor(concreteHits / 3) - Math.floor(vagueHits / Math.max(sentences.length, 1) * 8) + 2));
 
@@ -586,7 +585,8 @@ function scoreHDQ(ctx: Ctx): DasEvalCriterionScore[] {
       id: "hdq-2",
       family: "HDQ",
       label: "Progression argumentative des paragraphes",
-      score: Math.max(1, round1(progressionScore)),
+      // Note entière (protocole DAS-Eval : chaque critère est noté 1–5 sans demi-point).
+      score: Math.max(1, Math.min(5, Math.round(progressionScore))),
       signals: [
         `${solidParas}/${paragraphs.length} paragraphe(s) ≥ 3 phrases`,
         `${connHits} connecteur(s) logique(s) pour ${sentences.length} phrase(s)`,
