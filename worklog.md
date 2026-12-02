@@ -4375,3 +4375,20 @@ Work Log:
 
 Stage Summary:
 - Notice détaillée intégrée à l'Audit Survey (DAS) via bouton « ? » en en-tête : 7 sections expliquant le protocole DAS-Eval complet (16 critères documentés depuis les signaux réels du moteur), la lecture des notes, les limites (forme ≠ fond), les conseils d'amélioration et la FAQ — accessible desktop (dialog scrollable 3xl) et mobile (44 px tactile, pleine largeur, 85 vh). Conforme au contrat : documentation autosuffisante dans le module lui-même, sans renvoi externe. Recette navigateur desktop+mobile PASS, 1 706 verts, lint 0.
+
+---
+Task ID: CONSOLIDATION-APP-20261203-AK
+Agent: orchestrateur
+
+Task: Ordre du propriétaire — « faire la consolidation et le push et mise à jour du tag » : passe de consolidation globale de l'application, push fast-forward de la lignée, et pose du tag de release annoté au niveau courant (app en 1.10.25, dernier tag v1.10.8 daté du bump 2026-09-18).
+
+Work Log:
+- RECON : tip local d413d9a = tip distant import-thesisframe-2026-11-26 (zéro dérive, arbre propre) ; owner main 3e3acb6d intouché ; tags locaux 6 (dernier versionné v1.10.8, annoté « Ma Thèse v1.10.8 — build CI desktop NSIS ») ; package.json/APP_VERSION à 1.10.25 → pose du tag annoté v1.10.25 (jamais de déplacement d'un tag existant).
+- SÉCURITÉ JETON : .env.local disparu et ligne GITHUB_REPO_TOKEN absente de .env (nettoyage sandbox) → restaurés depuis upload/finegrain-mathese-2.txt ; remote URL authentifié vérifié IDENTIQUE au fichier (grep match) — triple stockage à nouveau complet.
+- SUITES QUALITÉ : lint 0/0 ; tsc production 0 erreur ; vitest 80 fichiers 1 706/1 706 verts.
+- GARDE-FOUS DB (scripts blob-dbcheck/orchestra-dbcheck éphémères nettoyés par le sandbox — vérification inline équivalente) : db/custom.db présent (37,6 Mo) ; skip-worktree « S » maintenu ; comptages baseline orchestraRun:5, reference:4, chapter:7 (thesis:1).
+- CHEMIN CRITIQUE NAVIGATEUR (agent-browser, :3000) : serveur tué par le sandbox ×2 pendant la passe → relancé setsid + polling à chaque fois (200) ; nav « Audit Survey (DAS) » → H1 rendu, bouton « ? » notice présent, footer poussé naturellement (bottom 801 > viewport 577, aucun chevauchement) ; notice ouverte (17 h3) puis fermée proprement ; « Exemple de survey » chargé → bouton Lancer activé → audit → toast « Audit terminé — Total 3.70/5 » (valeur post-fix AH cohérente) ; 0 erreur page.
+- TAG RELEASE : tag annoté v1.10.25 posé sur le tip post-push, message récapitulant la lignée depuis v1.10.8 ; poussé sur origin.
+
+Stage Summary:
+- Consolidation intégrale PASS : jeton restauré aux trois emplacements, suites vertes (1 706/1 706, lint 0, tsc prod 0), garde-fous DB conformes à la baseline, chemin critique DAS + notice « ? » vérifié navigateur (déterminisme 3.70/5), push fast-forward sans nouveau commit applicatif (trace seule), tag annoté v1.10.25 posé et poussé — owner main 3e3acb6d intouché.
