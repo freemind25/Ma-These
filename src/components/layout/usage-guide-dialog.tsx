@@ -52,6 +52,12 @@ import {
   Lightbulb,
   GraduationCap,
   KeyRound,
+  Workflow,
+  Layers,
+  Languages,
+  FileCode2,
+  Beaker,
+  BookMarked,
 } from "lucide-react";
 import { useState, useMemo } from "react";
 
@@ -323,6 +329,49 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
           </div>
         ),
       },
+      {
+        id: "cadrage",
+        title: "Cadrage de thèse",
+        icon: Compass,
+        keywords: [
+          "cadrage",
+          "projet",
+          "preliminaire",
+          "problematique",
+          "structure",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Le <strong>Cadrage de thèse</strong> vous permet de définir et
+              structurer le cadrage préliminaire de votre projet de recherche :
+              problématique, objectifs, positionnement.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "brouillon-article",
+        title: "Brouillon d'article",
+        icon: FileText,
+        keywords: [
+          "article",
+          "brouillon",
+          "publication",
+          "redaction",
+          "synthese",
+          "valise",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Le <strong>Brouillon d&apos;article</strong> génère une synthèse adaptée
+              aux normes de votre discipline, à partir du contenu de votre projet
+              de thèse et/ou d&apos;un mémo fourni.
+            </p>
+          </div>
+        ),
+      },
     ],
   },
 
@@ -587,6 +636,178 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
           </div>
         ),
       },
+      {
+        id: "phrasier",
+        title: "Phrasier Académique",
+        icon: Type,
+        keywords: [
+          "phrasier",
+          "phrasebook",
+          "phrases",
+          "formulations",
+          "style",
+          "academique",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Le <strong>Phrasier Académique</strong> fournit des phrases prêtes à
+              l&apos;emploi pour chaque section de votre thèse (introduction,
+              méthodes, résultats, discussion…). Un appui sur des formulations
+              académiques éprouvées, enrichi d&apos;après des corpus.
+            </p>
+          </div>
+        ),
+      },
+    ],
+  },
+
+  // ─── ATELIERS DÉTERMINISTES & AGENTS ───
+  {
+    id: "ateliers",
+    label: "Ateliers & Agents",
+    emoji: "⚙️",
+    sections: [
+      {
+        id: "paper-orchestra",
+        title: "Paper Orchestra Studio",
+        icon: Workflow,
+        keywords: [
+          "orchestra",
+          "agents",
+          "manuscrit",
+          "latex",
+          "conference",
+          "cvpr",
+          "iclr",
+          "neurips",
+          "ieee",
+          "acl",
+          "overleaf",
+          "figures",
+          "autorate",
+          "review",
+          "revue",
+          "citation f1",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong>Paper Orchestra Studio</strong> transforme vos matériaux bruts
+              (idea.md + experimental_log.md) en manuscrit de conférence LaTeX prêt
+              à soumettre, grâce à un pipeline local déterministe de 5 agents, sans
+              appel IA obligatoire.
+            </p>
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-2">
+              <p className="text-sm font-medium">Le pipeline en 5 agents</p>
+              <ol className="text-sm text-muted-foreground space-y-1 list-decimal list-inside">
+                <li><strong>Plan</strong> — structure du manuscrit (sections, tableaux, figures prévues)</li>
+                <li><strong>Littérature</strong> — Semantic Scholar / arXiv, références P0 (essentielles) et P1</li>
+                <li><strong>Figures</strong> — SVG colorimétrie Okabe-Ito + scripts matplotlib reproductibles</li>
+                <li><strong>Rédaction</strong> — LaTeX booktabs, cref, double-aveugle ; 5 venues : CVPR, ICLR, NeurIPS, IEEE TPAMI, ACL</li>
+                <li><strong>Raffinement</strong> — amélioration itérative du manuscrit</li>
+              </ol>
+            </div>
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-2">
+              <p className="text-sm font-medium">Les 4 autoraters</p>
+              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <li><strong>AgentReview</strong> — relecture simulée par 3 relecteurs sur 9 axes, décision (Accept/Reject) et méta-revue</li>
+                <li><strong>Audit de formatage</strong> — conformité à la venue cible (pages, anonymat, style)</li>
+                <li><strong>Citation F1</strong> — précision/rappel des citations + traçabilité numérique de chaque chiffre</li>
+                <li><strong>Comparaison SxS</strong> — v0 (version initiale) vs vN (raffinée), delta de score</li>
+              </ul>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Chargez un <strong>kit d&apos;exemple</strong> (FR ou EN), configurez la
+              langue, la venue et les raffinements (1–3), puis lancez les 5 agents.
+              L&apos;historique des runs permet de recharger ou supprimer une exécution.
+              Exports 1-clic : <strong>bundle Overleaf</strong> (zip complet : main.tex,
+              references.bib, figures SVG + scripts, JSON d&apos;audit), docx, tex, bib, md.
+              L&apos;enrichissement IA est optionnel (repli déterministe hors-ligne).
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "flashcards-scholarcy",
+        title: "Flashcards Scholarcy",
+        icon: Layers,
+        keywords: [
+          "flashcards",
+          "scholarcy",
+          "cartes",
+          "revision",
+          "revised",
+          "memorisation",
+          "anki",
+          "qr",
+          "spotlight",
+          "comparateur",
+          "bibliographie",
+          "dyslexie",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong>Flashcards Scholarcy</strong> analyse un article, un mémoire ou
+              un chapitre (texte collé, fichier pptx/tex/html/bib/ris, ou URL/arXiv)
+              et produit une fiche d&apos;étude structurée — moteur déterministe
+              « Résumer → Analyser → Organiser → Synthétiser → Citer ».
+            </p>
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-2">
+              <p className="text-sm font-medium">Les 5 sous-vues</p>
+              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <li><strong>Flashcard &amp; import</strong> — plan d&apos;étude, sections IMRaD, analyse comparative et qualité (8 signaux), onglet Révision Q/R avec flip et export <strong>Anki (.tsv)</strong></li>
+                <li><strong>Spotlight</strong> — points clés filtrables, bouton Localiser</li>
+                <li><strong>Comparer</strong> — 2 à N études côte-à-côte (concepts, tableaux, synthèse)</li>
+                <li><strong>Bibliographie</strong> — 6 styles (APA 7, MLA 9, Chicago 17, Harvard, IEEE, Vancouver), version annotée, Copier / Word / BibTeX / RIS</li>
+                <li><strong>Bibliothèque &amp; matrice</strong> — fiches persistées, colonnes à cocher, exports Word/Excel/JSON avec restauration, import en lot</li>
+              </ul>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Confort de lecture intégré : thèmes Papier / Sépia / Sombre, zoom A−/A+
+              et mode Dyslexie, limités au lecteur de fiches.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "atelier-scholia",
+        title: "Atelier Scholia",
+        icon: FlaskConical,
+        keywords: [
+          "scholia",
+          "atelier",
+          "deterministe",
+          "openalex",
+          "pubmed",
+          "slides",
+          "poster",
+          "grant",
+          "peer",
+          "manuscrit",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              L&apos;<strong>Atelier Scholia</strong> est un atelier de recherche
+              académique déterministe : recherche fédérée (OpenAlex, arXiv, PubMed)
+              et 13 modes de production — lite, review, slides, figure, grant,
+              poster, peer, manuscript, data, gap, design, polish, pdf.
+            </p>
+            <div className="rounded-lg border bg-muted/50 p-3">
+              <p className="text-sm font-medium flex items-center gap-2">
+                <Lightbulb className="h-4 w-4 text-amber-500" />
+                Astuce
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Chaque mode est reproductible : mêmes entrées, mêmes sorties —
+                idéal pour comparer plusieurs scénarios sans variabilité IA.
+              </p>
+            </div>
+          </div>
+        ),
+      },
     ],
   },
 
@@ -750,6 +971,53 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
               L&apos;<strong>Onglet Recherche</strong> vous permet d&apos;ouvrir
               plusieurs sources en onglets pour organiser vos recherches
               bibliographiques sans perdre le fil.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "theses-en-ligne",
+        title: "Thèses en ligne & Explorateur",
+        icon: Library,
+        keywords: [
+          "theses",
+          "hal",
+          "theses.fr",
+          "abes",
+          "doctorat",
+          "explorateur",
+          "soutenues",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong>Thèses en ligne</strong> explore les thèses de doctorat via HAL
+              et d&apos;autres sources ; l&apos;<strong>Explorateur de Thèses</strong>
+              interroge la base officielle theses.fr (ABES) : recherche, références
+              soutenues et métadonnées complètes.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "veille-academique",
+        title: "Veille académique",
+        icon: Newspaper,
+        keywords: [
+          "veille",
+          "alertes",
+          "hal",
+          "arxiv",
+          "nouveautes",
+          "suivi",
+          "surveillance",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              La <strong>Veille académique</strong> suit vos recherches HAL et arXiv :
+              enregistrez des requêtes suivies et soyez alerté des nouveaux résultats
+              (vérification automatique toutes les 6 h).
             </p>
           </div>
         ),
@@ -983,6 +1251,38 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
           </div>
         ),
       },
+      {
+        id: "verification-suite",
+        title: "Suite de vérification (5 outils)",
+        icon: ShieldCheck,
+        keywords: [
+          "verification",
+          "cartographique",
+          "citations",
+          "hypotheses",
+          "coherence",
+          "preuves",
+          "alignement",
+          "referentiel",
+          "pre-enregistrement",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Cinq outils complémentaires pour fiabiliser votre démarche :
+            </p>
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-2">
+              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <li><strong>Vérification méthodologique (cartographique)</strong> — complétude de vos données d&apos;analyse selon un référentiel disciplinaire, avec carte OpenStreetMap</li>
+                <li><strong>Vérification Citations</strong> — contrôle de l&apos;accès aux sources citées (copie ouverte, fermée…)</li>
+                <li><strong>Génération d&apos;Hypothèses</strong> — hypothèses rigoureuses et testables + pré-enregistrement de la recherche</li>
+                <li><strong>Vérification de Cohérence</strong> — analyse croisée de vos sections de thèse (modes d&apos;analyse au choix)</li>
+                <li><strong>Alignement Preuves</strong> — chaque chapitre est-il correctement étayé par vos références ?</li>
+              </ul>
+            </div>
+          </div>
+        ),
+      },
     ],
   },
 
@@ -1126,6 +1426,30 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
           </div>
         ),
       },
+      {
+        id: "ressources",
+        title: "Ressources pédagogiques",
+        icon: BookOpen,
+        keywords: [
+          "ressources",
+          "guides",
+          "fiches",
+          "infographies",
+          "pedagogique",
+          "formation",
+          "doctorat",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Les <strong>Ressources pédagogiques</strong> proposent guides, fiches de
+              lecture et infographies pour vous accompagner dans votre parcours
+              doctoral. Le contenu de chaque ressource est digéré dans le
+              knowledge-core et alimente les modes d&apos;écriture IA de l&apos;application.
+            </p>
+          </div>
+        ),
+      },
     ],
   },
 
@@ -1177,6 +1501,116 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
               Les <strong>Diagrammes</strong> vous permettent de créer des visuels pour
               votre thèse : organigrammes, chronologies, diagrammes de flux, cartes
               conceptuelles.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "export-docx",
+        title: "Export DOCX (Word)",
+        icon: FileText,
+        keywords: [
+          "docx",
+          "word",
+          "export",
+          "apa",
+          "table des matieres",
+          "numerotation",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              L&apos;<strong>Export DOCX</strong> génère un document Word formaté avec
+              styles APA, table des matières et numérotation — prêt à déposer ou
+              partager avec votre direction de thèse.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "traducteur",
+        title: "Traducteur",
+        icon: Languages,
+        keywords: [
+          "traduction",
+          "traduire",
+          "libretranslate",
+          "langues",
+          "anglais",
+          "francais",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Le <strong>Traducteur</strong> assure une traduction automatique open
+              source via LibreTranslate. Collez votre texte et lancez avec
+              Ctrl+Entrée.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "bibliotheque",
+        title: "Bibliothèque (livres)",
+        icon: BookMarked,
+        keywords: [
+          "bibliotheque",
+          "livres",
+          "ouvrages",
+          "recherche livres",
+          "sources gratuites",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              La <strong>Bibliothèque</strong> recherche des livres sur
+              <strong> 7 sources gratuites</strong> en une seule requête : titre,
+              auteur ou sujet.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "article-code",
+        title: "Article → Code",
+        icon: FileCode2,
+        keywords: [
+          "article",
+          "code",
+          "python",
+          "reproductible",
+          "pdf",
+          "reproduction",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong>Article → Code</strong> transforme un article scientifique (PDF
+              textuel, max 50 Mo) en code Python reproductible, avec audit
+              déterministe après le codage.
+            </p>
+          </div>
+        ),
+      },
+      {
+        id: "laboratoire",
+        title: "Laboratoire (APInex, Expérimentations)",
+        icon: Beaker,
+        keywords: [
+          "apinex",
+          "playground",
+          "experimentations",
+          "laboratoire",
+          "api",
+          "tests",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Le <strong>Laboratoire</strong> regroupe l&apos;<strong>APInex
+              Playground</strong> (exploration d&apos;API) et les
+              <strong> Expérimentations</strong> : espaces d&apos;essai pour tester
+              appels et protocoles sans impacter vos données de thèse.
             </p>
           </div>
         ),

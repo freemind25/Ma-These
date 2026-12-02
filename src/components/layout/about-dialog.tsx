@@ -59,7 +59,8 @@ export function AboutDialog({
             <p className="text-sm text-muted-foreground leading-relaxed">
               Ma Thèse est une plateforme intégrée conçue pour accompagner les
               doctorants tout au long de leur parcours de thèse. Elle regroupe
-              rédaction, recherche bibliographique, méthodologie, outils IA et
+              rédaction, recherche bibliographique, méthodologie, ateliers
+              déterministes (Scholia, Flashcards, Paper Orchestra), outils IA et
               export dans un seul environnement.
             </p>
           </div>
@@ -67,10 +68,14 @@ export function AboutDialog({
           <Separator />
 
           {/* Stats */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div className="rounded-lg border p-3 text-center">
-              <p className="text-2xl font-bold text-primary">30+</p>
+              <p className="text-2xl font-bold text-primary">50+</p>
               <p className="text-xs text-muted-foreground">Modules intégrés</p>
+            </div>
+            <div className="rounded-lg border p-3 text-center">
+              <p className="text-2xl font-bold text-primary">13</p>
+              <p className="text-xs text-muted-foreground">Modes Scholia</p>
             </div>
             <div className="rounded-lg border p-3 text-center">
               <p className="text-2xl font-bold text-primary">5</p>

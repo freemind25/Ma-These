@@ -48,6 +48,7 @@ import {
   Keyboard,
   Info,
   KeyRound,
+  Sparkles,
 } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { DatalabConfigDialog } from "./datalab-config-dialog";
@@ -65,6 +66,7 @@ import {
   DYNAMIC_MODEL_PROVIDERS,
 } from "@/lib/ai/ai-types";
 import { UsageGuideDialog } from "./usage-guide-dialog";
+import { WhatsNewDialog } from "./whats-new-dialog";
 import { AboutDialog } from "./about-dialog";
 import { AppUpdateDialog } from "./app-update-dialog";
 import { ShortcutsDialog } from "./shortcuts-dialog";
@@ -692,6 +694,7 @@ export function AppHeader() {
   const [datalabOpen, setDatalabOpen] = useState(false);
   const [datalabHasKey, setDatalabHasKey] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
@@ -744,6 +747,15 @@ export function AppHeader() {
             >
               <BookOpen className="h-4 w-4 mr-2" />
               Guide d&apos;utilisation
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                setWhatsNewOpen(true);
+              }}
+            >
+              <Sparkles className="h-4 w-4 mr-2" />
+              Nouveautés
             </DropdownMenuItem>
             <DropdownMenuItem
               onSelect={(e) => {
@@ -836,6 +848,9 @@ export function AppHeader() {
 
       {/* Usage Guide Dialog */}
       <UsageGuideDialog open={guideOpen} onOpenChange={setGuideOpen} />
+
+      {/* What's New Dialog */}
+      <WhatsNewDialog open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
 
       {/* Shortcuts Dialog */}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
