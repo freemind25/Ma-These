@@ -57,6 +57,7 @@ import { SoutenancePage } from "@/modules/soutenance/soutenance-page";
 import { AtelierScholiaPage } from "@/modules/atelier-scholia/atelier-scholia-page";
 import { RessourcesPage } from "@/modules/ressources/ressources-page";
 import { FlashcardsPage } from "@/modules/flashcards/flashcards-page";
+import { OrchestraPage } from "@/modules/orchestra/orchestra-page";
 import {
   SidebarProvider,
   SidebarInset,
@@ -166,6 +167,8 @@ function CurrentView() {
       return <RessourcesPage />;
     case "flashcards":
       return <FlashcardsPage />;
+    case "paper-orchestra":
+      return <OrchestraPage />;
     default:
       return <DashboardPage />;
   }

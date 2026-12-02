@@ -99,6 +99,8 @@ const eslintConfig = [
       "examples/**",
       "mini-services/**",
       "scripts/**",
+      "upload/**",
+      "docs/source-mirror/**",
       // Artefacts d'audit (scripts d'outillage non applicatifs, preuves) — hors périmètre qualité app
       "audit/**",
       "skills",

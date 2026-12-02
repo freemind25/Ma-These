@@ -730,3 +730,33 @@ model Flashcard {
   @@index([folder])
   @@index([importedDocId])
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Paper Orchestra — manuscrits multi-agents (cycle paper-orchestra).
+// Chaque exécution du pipeline déterministe (outline → littérature →
+// figures → rédaction v0 → raffinements v1..vN avec autoraters → SxS)
+// est persistée ici. Patron JSON-dans-String :
+//   config : JSON OrchestraConfig (template, cutoff, langue, options…)
+//   result : JSON OrchestraRunResult complet (outline, littérature,
+//            bibTeX, figures SVG, sections, revues, audits, logs…)
+// overallScore / decision sont dénormalisés depuis
+// result.finalReview.scores.overall et result.finalReview.decision
+// pour permettre le tri et le filtrage côté liste sans parser le JSON.
+model OrchestraRun {
+  id           String   @id @default(cuid())
+  thesisId     String?
+  title        String   @default("")
+  templateId   String   @default("cvpr2025")
+  language     String   @default("fr") // fr | en
+  engineUsed   String   @default("local") // local | llm
+  modelUsed    String   @default("")
+  config       String   @default("{}") // OrchestraConfig JSON
+  result       String   @default("{}") // OrchestraRunResult JSON complet
+  overallScore Int      @default(0) // dénormalisé : finalReview.scores.overall (0-10)
+  decision     String   @default("") // Accept | Reject
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([thesisId])
+  @@index([createdAt])
+}

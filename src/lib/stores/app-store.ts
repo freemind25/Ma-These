@@ -55,7 +55,8 @@ export type ViewId =
   | "atelier-scholia"
   | "brouillon-chapitre"
   | "ressources"
-  | "flashcards";
+  | "flashcards"
+  | "paper-orchestra";
 
 export type NavCategory =
   | "_pinned"   // toujours visible en haut (dashboard, editor)
@@ -286,6 +287,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     description: "Fiches de synthèse scientifique : Robo-Highlighter, analyse comparative, qualité /100 et matrice de littérature",
     badge: "Déterministe",
     category: "recherche",
+  },
+  {
+    id: "paper-orchestra",
+    label: "Paper Orchestra",
+    icon: "Workflow",
+    description: "Studio multi-agents : idea.md + journal expérimental → manuscrit de conférence LaTeX (CVPR/ICLR/NeurIPS/IEEE/ACL), littérature S2/arXiv P0-P1, figures SVG, AgentReview et exports Overleaf",
+    badge: "Multi-Agents",
+    category: "redaction",
   },
   {
     id: "onglet-recherche",
