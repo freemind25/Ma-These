@@ -4249,3 +4249,20 @@ Work Log:
 
 Stage Summary:
 - Paper Orchestra Studio intégré dans Ma Thèse sans redondance : pipeline déterministe 5 agents + 4 autoraters (manuscrit LaTeX 5 venues, littérature S2/arXiv P0-P1 avec F1, figures SVG/matplotlib avec boucle critique, revue simulée 9 axes, SxS v0/vN), bundle Overleaf 1-clic, enrichissement IA optionnel sur l'infra existante, persistance OrchestraRun. Recette 11/11 PASS, 1 671 verts, lint 0, garde-fous exit 0 ×2. Consolidation du delta de convergence parallèle poussée en fast-forward, owner main 3e3acb6d intouché.
+
+---
+Task ID: CONSOLIDATION-APP-20261202-AE
+Agent: orchestrateur
+
+Task: Ordre du propriétaire — « faire la consolidation de l'application » : passe de consolidation globale après les cycles Paper Orchestra (PAPER-ORCH-20261202-AD) et flashcards v2 (FLASHCARD-V2-20261129-AB/AC) — remise en service, suites qualité, vérification navigateur des chemins critiques, garde-fous bases, trace de convergence.
+
+Work Log:
+- ENVIRONNEMENT : tip local 48302e0 = tip distant import-thesisframe-2026-11-26 (zéro dérive) ; jeton vérifié aux trois emplacements (upload/finegrain-mathese-2.txt, .env, .env.local, remote origin) ; commit cron baa7e07 inspecté — bénin (.zscripts/dev.pid uniquement).
+- MAINTENANCE : serveur Next.js :3000 retrouvé arrêté (HTTP 000) — relance sous-shell setsid + polling, HTTP 200 au premier sondage ; Scholia :3020 sain (13 modes).
+- SUITES QUALITÉ : lint 0/0 ; vitest 79 fichiers 1 671/1 671 verts (18,0 s) ; tsc production 0 erreur (108 erreurs confinées aux mocks .test.ts — état connu et inchangé des cycles validés).
+- GARDE-FOUS BASES (Constitution art. 5) : orchestra-dbcheck {docs:4, refs:4, chapters:7, orchestraRun:5} ; urbanisme-test.db {docs:0, refs:12, chapters:7} synchrone ; blob custom.db resynchronisé à l'index après run de recette (SHA 18c78494, hash-object -w + cacheinfo + skip-worktree S restauré — incident corrigé : hash-object sans -w avait laissé l'index référencer un objet absent, cat-file « bad object », résolu en réécrivant l'objet) ; blob-dbcheck sur l'objet d'index : {docs:4, refs:4, chapters:7, orchestraRun:5} PASS.
+- RECETTE NAVIGATEUR (agent-browser, 1440×900 + 390×844) : accueil rendu, 0 erreur page (seul avertissement Next/Image logo.png préexistant) ; navigation complète (Paper Orchestra Multi-Agents, Atelier Scholia, Flashcards Scholarcy visibles) ; CHEMIN CRITIQUE ORCHESTRA : chargement kit « ACL 2025 · MedRAG-Verify (FR) » (idea.md 2 036 car., experimental_log.md 1 811 car. — sans kit, le bouton « Lancer les 5 agents » no-op silencieux, matériaux min. 40 caractères, contrat respecté) → pipeline exécuté → run créé (5e, API GET /api/orchestra, score 9, décision Accept) ; export Overleaf POST → 200, 17 278 o authentique (main.tex, references.bib, outline.json, citation_map.json, agent_review_report.json, 3 figures SVG + 3 scripts matplotlib) ; FLASHCARDS v2 : 5 sous-vues présentes, API analyze (IMRaD FR) → 3 cartes Q/R, 4 highlights, 8 signaux qualité ; RESPONSIVE 390 px sans scroll horizontal, footer poussé naturellement par le contenu long (bottom 1960) ; desktop contenu court : footer collé au bas de viewport à fond de scroll (atVeryBottom true, débordements internes confinés à la sidebar fixed hors flux). Captures : test-snapshots/consolidation-desktop.png, consolidation-mobile-390.png.
+- ÉTAT FINAL : aucun changement de code applicatif ; run de recette MedRAG-Verify (5e) conservé en historique comme preuve de chemin critique ; blob resynchronisé ; consolidation confirmée sur tous les axes.
+
+Stage Summary:
+- Consolidation globale de l'application validée : services remis en service (Next 200, Scholia 13 modes), lint 0/0, 1 671/1 671 verts, tsc prod 0, garde-fous bases PASS ({docs:4, refs:4, chapters:7, orchestraRun:5}), chemin critique Paper Orchestra end-to-end (kit FR → run score 9 Accept → export Overleaf 17 278 o) et Flashcards v2 (3 cartes / 4 highlights / 8 signaux) vérifiés au navigateur, responsive 390 px et footer sticky conformes. Push fast-forward main:import-thesisframe-2026-11-26, owner main 3e3acb6d intouché.
