@@ -58,8 +58,10 @@ import {
   FileCode2,
   Beaker,
   BookMarked,
+  Gauge,
 } from "lucide-react";
 import { useState, useMemo } from "react";
+import { APP_VERSION } from "@/lib/version";
 
 // ═══════════════════════════════════════
 // Data: Guide sections organised by category
@@ -1113,6 +1115,53 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
         ),
       },
       {
+        id: "das-eval",
+        title: "Audit Survey (DAS)",
+        icon: Gauge,
+        keywords: [
+          "das",
+          "das-eval",
+          "audit",
+          "survey",
+          "revue",
+          "litterature",
+          "literature review",
+          "16 criteres",
+          "citation",
+          "taxonomie",
+          "gap",
+          "qualite",
+          "grille",
+        ],
+        content: (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              <strong>Audit Survey (DAS)</strong> applique la grille <strong>DAS-Eval</strong>
+              (dépôt ZhikaiXu24/DAS, arXiv 2608.18034) à votre revue de littérature :
+              <strong> 4 familles × 4 critères = 16 critères</strong> notés 1–5, agrégés par
+              famille (sous-total 4–20) et en Total Avg. Évaluation <strong>locale
+              déterministe</strong> — sans appel IA ni réseau, mêmes entrées → mêmes sorties.
+            </p>
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-2">
+              <p className="text-sm font-medium">Les 4 familles</p>
+              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                <li><strong>BSC — citation scientifique équilibrée</strong> : soutien des affirmations par les citations, fidélité références ↔ bibliographie (orphelins détectés), synthèse multi-références, équilibre de distribution (entropie)</li>
+                <li><strong>MAR — fiabilité des artefacts</strong> : style de citation cohérent, figures/tableaux légendés et mentionnés dans le texte, hiérarchie des titres, composants requis du survey</li>
+                <li><strong>TSQ — synthèse taxonomique</strong> : couverture de l&apos;espace de recherche, clarté de la taxonomie, équilibre des sections, analyse des gaps</li>
+                <li><strong>HDQ — rédaction hiérarchique</strong> : écho titre ↔ corps, progression argumentative, spécificité (chiffres vs formules vagues), prose vs énumérations</li>
+              </ul>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Collez votre revue (markdown ou texte, min. 40 mots) ou chargez l&apos;exemple,
+              lancez l&apos;audit : chaque critère affiche ses <strong>signaux mesurés</strong> et
+              un <strong>conseil</strong> actionnable ; rapport exportable (Copier / Markdown).
+              L&apos;audit évalue la FORME — pour la relecture de fond, utilisez Vérification
+              Citations ou Scholia « peer ».
+            </p>
+          </div>
+        ),
+      },
+      {
         id: "analyse-champ",
         title: "Analyse du champ de recherche (IA)",
         icon: Compass,
@@ -1733,7 +1782,7 @@ export function UsageGuideDialog({
 
         {/* Footer */}
         <div className="border-t px-6 py-3 flex items-center justify-between text-xs text-muted-foreground bg-muted/30 shrink-0">
-          <span>Ma Thèse v1.4.0 — {GUIDE_CATEGORIES.reduce((acc, c) => acc + c.sections.length, 0)} modules documentés</span>
+          <span>Ma Thèse v{APP_VERSION} — {GUIDE_CATEGORIES.reduce((acc, c) => acc + c.sections.length, 0)} sections d&apos;aide</span>
           <a
             href="https://github.com/freemind25/Ma-These"
             target="_blank"

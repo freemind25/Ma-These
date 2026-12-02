@@ -42,6 +42,7 @@ import { VerificationCartoPage } from "@/modules/verification-carto/verification
 import { Paper2CodePage } from "@/modules/paper2code/paper2code-page";
 import { ExportDocxPage } from "@/modules/export-docx/export-docx-page";
 import { AlignementPreuvesPage } from "@/modules/alignement-preuves/alignement-preuves-page";
+import { DasEvalPage } from "@/modules/das-eval/das-eval-page";
 import { PhrasebookPage } from "@/modules/phrasebook/phrasebook-page";
 import { ThesesEnLignePage } from "@/modules/theses-en-ligne/theses-en-ligne-page";
 import { VerificationCoherencePage } from "@/modules/verification-coherence/verification-coherence-page";
@@ -137,6 +138,8 @@ function CurrentView() {
       return <ExportDocxPage />;
     case "alignement-preuves":
       return <AlignementPreuvesPage />;
+    case "das-eval":
+      return <DasEvalPage />;
     case "phrasebook":
       return <PhrasebookPage />;
     case "theses-en-ligne":

@@ -40,6 +40,7 @@ export type ViewId =
   | "paper2code"
   | "export-docx"
   | "alignement-preuves"
+  | "das-eval"
   | "phrasebook"
   | "theses-en-ligne"
   | "verification-coherence"
@@ -371,6 +372,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     icon: "GitCompareArrows",
     description: "Vérifiez la cohérence citations/références par chapitre",
     badge: "IA",
+    category: "methodologie",
+  },
+  {
+    id: "das-eval",
+    label: "Audit Survey (DAS)",
+    icon: "Gauge",
+    description: "Grille DAS-Eval : 16 critères sur 4 familles pour auditer votre revue de littérature",
+    badge: "Déterministe",
     category: "methodologie",
   },
   {

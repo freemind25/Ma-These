@@ -9,7 +9,7 @@
 | **Compléments** | Note de présentation : `docs/NOTE-PRESENTATION.md` · Guide intégré : menu **?** de l'en-tête |
 | **Méthode** | Document rédigé d'après le code source de l'application — les libellés entre guillemets sont ceux affichés à l'écran |
 
-> Cette notice décrit **les 51 modules de l'application, un par un**, avec leur usage pas à pas. Utilisez la table des matières ci-dessous pour naviguer ; dans l'application, la recherche de la barre latérale reste le moyen le plus rapide d'ouvrir un module.
+> Cette notice décrit **les 52 modules de l'application, un par un**, avec leur usage pas à pas. Utilisez la table des matières ci-dessous pour naviguer ; dans l'application, la recherche de la barre latérale reste le moyen le plus rapide d'ouvrir un module.
 
 ---
 
@@ -68,7 +68,7 @@ Au premier démarrage, le **Tableau de bord** affiche :
 
 | Zone | Rôle |
 |---|---|
-| **Barre latérale gauche** | Navigation : **51 modules** organisés en **7 catégories** (Principal, Rédaction, Structure & Planification, Recherche & Sources, Méthodologie & Vérification, IA & Outils, Export), avec **champ de recherche** « Rechercher un module… » filtrant sur les noms et descriptions |
+| **Barre latérale gauche** | Navigation : **52 modules** organisés en **7 catégories** (Principal, Rédaction, Structure & Planification, Recherche & Sources, Méthodologie & Vérification, IA & Outils, Export), avec **champ de recherche** « Rechercher un module… » filtrant sur les noms et descriptions |
 | **En-tête** | Bouton d'ouverture/fermeture de la barre latérale (Ctrl+B), fil d'Ariane « Ma Thèse › module courant », menu **Aide** (?), menu **Paramètres** (engrenage) |
 | **Contenu central** | Zone de travail du module actif |
 | **Pied de page** | Logo, version et rappel du produit |
@@ -597,6 +597,19 @@ Flux recommandé :
 
 Sans thèse active, le module affiche « Aucune thèse active » et vous invite à en choisir une dans l'éditeur. Un artefact jamais généré s'affiche en état vide avec son bouton de génération. Tout est **persisté par thèse** (`soutenance`) : slides, discours et questions sont restaurés à la réouverture du module et survivent à la fermeture de l'application.
 
+### 7.11 Audit Survey (DAS) — la grille DAS-Eval pour votre revue de littérature
+
+Module **Audit Survey (DAS)** (badge « Déterministe », catégorie Méthodologie & Vérification). Il applique à votre revue de littérature la grille **DAS-Eval** issue du dépôt public ZhikaiXu24/DAS (paper arXiv 2608.18034) : **4 familles × 4 critères = 16 critères**, chacun noté de 1 à 5, agrégés en sous-total par famille (4–20) et en « Total Avg » (moyenne non pondérée des 16, 1–5). L'évaluation est **locale et déterministe** — aucun appel IA, aucun réseau : mêmes entrées → mêmes sorties.
+
+**Flux pas à pas :**
+
+1. Onglet **« Manuscrit »** : collez votre revue de littérature (markdown ou texte brut, **minimum 40 mots**) ou chargez **« Exemple de survey »**. Les citations reconnues sont [n], (Auteur, année) et \cite{...} ; une section « Références » doit si possible clôturer le manuscrit.
+2. **« Lancer l'audit DAS-Eval »** : le calcul est instantané.
+3. Onglet **« Rapport »** : verdict global coloré (de « Incomplet — restructuration nécessaire » à « Excellent — prêt pour une revue publication-oriented »), 4 jauges de familles (BSC citation équilibrée · MAR fiabilité des artefacts · TSQ synthèse taxonomique · HDQ rédaction hiérarchique) puis **16 cartes de critères** — chaque carte liste les **signaux mesurés** (ex. « 12 phrases d'affirmation, 9 citées », « 2 citations orphelines », « entropie 0,82 ») et un **conseil** actionnable.
+4. Exports : **« Copier »** (rapport markdown dans le presse-papiers) et **« Markdown »** (fichier `audit-survey-das-<date>.md`).
+
+> L'audit évalue la **forme** du manuscrit (citations, structure, taxonomie, progression) — pas la pertinence scientifique. Pour la relecture de fond : Vérification Citations (§6.10) et Atelier Scholia « peer » (§6.11). L'onglet « Méthode » détaille les 16 critères et le protocole d'agrégation DAS-Eval.
+
 ---
 
 ## 8. IA et outils complémentaires
@@ -759,6 +772,7 @@ Données locales ; clés API en cookie serveur sécurisé ; bandeau de transpare
 | « Lancer les 5 agents » (Paper Orchestra) ne fait rien | Les matériaux sont vides ou trop courts : chargez un **kit d'exemple** ou collez au moins **40 caractères** dans chacun des deux matériaux (`idea.md`, `experimental_log.md`) — c'est le contrat de validation de l'API. |
 | Import de fichier refusé (Flashcards Scholarcy) | Formats acceptés : pptx, tex, html, bib, ris (max 20 Mo, 50 items par lot) ; pour les pages web et arXiv, utilisez le champ **URL** dédié. Les fichiers PDF passent par le texte : copiez-collez le contenu. |
 | Où retrouver l'aide et les nouveautés ? | Menu **?** de l'en-tête → rubrique **« Aide & Support »** : « Guide d'utilisation » (searchable, 9 catégories), « Nouveautés », « Raccourcis clavier », « À propos », « Rechercher les mises à jour ». |
+| « Manuscrit trop court » (Audit Survey DAS) | Collez au moins 40 mots de votre revue de littérature ; incluez vos citations et une section « Références » pour que les critères BSC soient calculés. |
 | Bug ou comportement anormal | Guide intégré (**?**), puis dépôt GitHub (Issues). |
 
 ---
@@ -792,3 +806,4 @@ Données locales ; clés API en cookie serveur sécurisé ; bandeau de transpare
 | **Autorater** | Évaluateur automatique : AgentReview (relecture simulée), audit de formatage venue, Citation F1, SxS (comparaison v0/vN) |
 | **Venue** | Conférence ou revue cible d'un manuscrit (CVPR, ICLR, NeurIPS, IEEE TPAMI, ACL) avec ses règles de formatage |
 | **P0 / P1** | Classement de références : P0 = essentielles (indispensables), P1 = secondaires (complémentaires) — utilisés par la littérature et le Citation F1 de Paper Orchestra |
+| **DAS-Eval** | Grille d'évaluation de surveys (dépôt ZhikaiXu24/DAS, arXiv 2608.18034) : 4 familles × 4 critères notés 1–5 — adaptée ici en heuristique locale déterministe |

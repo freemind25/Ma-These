@@ -17,6 +17,7 @@ import {
   BookOpen,
   ShieldCheck,
   Sparkles,
+  Gauge,
 } from "lucide-react";
 import { APP_VERSION } from "@/lib/version";
 
@@ -29,6 +30,18 @@ interface WhatsNewItem {
 }
 
 const WHATS_NEW_ITEMS: WhatsNewItem[] = [
+  {
+    icon: Gauge,
+    title: "Audit Survey (DAS)",
+    version: "Nouveau",
+    description:
+      "La grille DAS-Eval (dépôt ZhikaiXu24/DAS, arXiv 2608.18034) appliquée à votre revue de littérature : 4 familles × 4 critères = 16 critères notés 1–5, évaluation locale déterministe sans appel IA, signaux mesurés et conseils actionnables, rapport exportable.",
+    highlights: [
+      "BSC · MAR · TSQ · HDQ — sous-totaux 4–20 et Total Avg 1–5",
+      "Citations orphelines, distribution, taxonomie, gaps : tout est mesuré",
+      "Aucun appel IA ni réseau — mêmes entrées, mêmes sorties",
+    ],
+  },
   {
     icon: Workflow,
     title: "Paper Orchestra Studio",
