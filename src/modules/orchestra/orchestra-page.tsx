@@ -58,6 +58,7 @@ import { LiteratureView } from "./components/literature-view";
 import { ManuscriptView } from "./components/manuscript-view";
 import { OutlineView } from "./components/outline-view";
 import { QualityView } from "./components/quality-view";
+import { CompletionGateView } from "./components/completion-gate-view";
 import { RunHistory } from "./components/run-history";
 import { SxsView } from "./components/sxs-view";
 
@@ -523,6 +524,7 @@ export function OrchestraPage() {
                 <TabsTrigger value="manuscript">Manuscrit</TabsTrigger>
                 <TabsTrigger value="review">AgentReview</TabsTrigger>
                 <TabsTrigger value="quality">Formatage &amp; F1</TabsTrigger>
+                <TabsTrigger value="gate">Gate de complétion</TabsTrigger>
                 <TabsTrigger value="sxs">SxS v0/vN</TabsTrigger>
               </TabsList>
 
@@ -572,6 +574,10 @@ export function OrchestraPage() {
 
               <TabsContent value="quality">
                 <QualityView result={result} />
+              </TabsContent>
+
+              <TabsContent value="gate">
+                <CompletionGateView result={result} />
               </TabsContent>
 
               <TabsContent value="sxs">

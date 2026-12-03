@@ -760,3 +760,32 @@ model OrchestraRun {
   @@index([thesisId])
   @@index([createdAt])
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Registres de provenance (cycle provenance-registries — inspiration
+// scientific-writing/registries) : registre des claims (assertions)
+// liés à des evidences localisées, faits numériques à vérifier
+// (unités, dénominateurs), déclaration d'auteur·e (CRediT) et
+// déclaration d'usage de l'IA. Chaque claim porte un identifiant
+// stable (C###) et un hash SHA-256 calculé côté serveur — le texte
+// complet n'est PAS archivé, seulement des extraits tronqués.
+// Patron JSON-dans-String (cf. OrchestraRun, EvalRun).
+model ProvenanceLedger {
+  id                String   @id @default(cuid())
+  scope             String   @default("manuel") // chapitre | article | manuel
+  scopeId           String?  // identifiant du chapitre/article lié (optionnel)
+  title             String   @default("")
+  claimCount        Int      @default(0)     // dénormalisé (tri/filtre liste)
+  evidenceCount     Int      @default(0)     // dénormalisé
+  verifiedCount     Int      @default(0)     // dénormalisé : claims marqués vérifiés
+  claims            String   @default("[]")  // JSON ProvenanceClaim[]
+  evidences         String   @default("[]")  // JSON ProvenanceEvidence[]
+  consistency       String   @default("{}")  // JSON { numericFacts, issues }
+  authorship        String   @default("{}")  // JSON ProvenanceAuthorship
+  reportingCoverage String   @default("{}")  // JSON { guideline, sectionsCovered, gaps }
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([scope, scopeId])
+  @@index([createdAt])
+}

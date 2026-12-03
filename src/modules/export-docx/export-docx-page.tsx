@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ChangeEvent } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +28,7 @@ import {
   ListChecks,
   Type,
   Printer,
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,6 +59,42 @@ interface DocxOptions {
   margins: "normal" | "narrow" | "wide";
   headerText: string;
   includePageNumbers: boolean;
+}
+
+interface GuardField {
+  kind: "zotero" | "mendeley" | "bibliographie" | "autre";
+  instruction: string;
+  complete: boolean;
+  offset: number;
+}
+
+interface GuardReport {
+  zoteroFields: number;
+  mendeleyFields: number;
+  bibliographyFields: number;
+  totalFields: number;
+  orphaned: GuardField[];
+  safeToEdit: boolean;
+  issues: string[];
+}
+
+interface GuardPartResult {
+  part: string;
+  report: GuardReport;
+}
+
+interface GuardAuditLog {
+  checkedAt: string;
+  source: string;
+  sizeBytes?: number;
+  report: GuardReport;
+}
+
+interface GuardResponse {
+  filename: string | null;
+  parts: GuardPartResult[];
+  merged: GuardReport;
+  auditLog: GuardAuditLog;
 }
 
 // ═══════════════════════════════════════════════════
@@ -97,6 +134,11 @@ export function ExportDocxPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+
+  const [guardFile, setGuardFile] = useState<File | null>(null);
+  const [guardLoading, setGuardLoading] = useState(false);
+  const [guardError, setGuardError] = useState<string | null>(null);
+  const [guardResult, setGuardResult] = useState<GuardResponse | null>(null);
 
   const [options, setOptions] = useState<DocxOptions>({
     includeCover: true,
@@ -187,6 +229,54 @@ export function ExportDocxPage() {
       setGenerating(false);
     }
   }, [selectedThesisId, options, selectedThesis, totalWords]);
+
+  // ── Gardien Zotero & Mendeley ──────────────────────────────────
+
+  const handleGuardFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setGuardFile(e.target.files?.[0] || null);
+    setGuardResult(null);
+    setGuardError(null);
+  };
+
+  const handleGuardAnalyze = useCallback(async () => {
+    if (!guardFile) {
+      setGuardError("Veuillez d'abord choisir un fichier .docx.");
+      return;
+    }
+    setGuardLoading(true);
+    setGuardError(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", guardFile);
+      const res = await fetch("/api/docx-zotero", { method: "POST", body: formData });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || `Erreur HTTP ${res.status}`);
+      }
+      const json = (await res.json()) as GuardResponse;
+      setGuardResult(json);
+      toast.success("Analyse Zotero/Mendeley terminée.");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erreur inconnue.";
+      setGuardError(msg);
+      toast.error(msg);
+    } finally {
+      setGuardLoading(false);
+    }
+  }, [guardFile]);
+
+  const handleGuardDownloadAudit = useCallback(() => {
+    if (!guardResult) return;
+    const blob = new Blob([JSON.stringify(guardResult.auditLog, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "journal-audit-zotero.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [guardResult]);
 
   // ═══════════════════════════════════════════════════
   // Render
@@ -514,6 +604,140 @@ export function ExportDocxPage() {
               </p>
             )}
           </div>
+
+          {/* Gardien Zotero & Mendeley */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5" />
+                Gardien Zotero &amp; Mendeley
+              </CardTitle>
+              <CardDescription>
+                Vérifiez qu&apos;un DOCX contenant des citations Zotero/Mendeley peut être édité
+                sans casser les field codes (champs Word).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <Label className="text-xs">Fichier .docx à vérifier</Label>
+                  <Input
+                    type="file"
+                    accept=".docx"
+                    disabled={guardLoading}
+                    onChange={handleGuardFileChange}
+                    className="max-w-md"
+                  />
+                </div>
+                <Button
+                  onClick={handleGuardAnalyze}
+                  disabled={guardLoading || !guardFile}
+                  className="gap-2 shrink-0"
+                >
+                  {guardLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Analyse en cours...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="h-4 w-4" />
+                      Analyser le document
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {guardError && (
+                <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/15">
+                  <AlertCircle className="h-3.5 w-3.5 mr-1" />
+                  {guardError}
+                </Badge>
+              )}
+
+              {guardResult && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      className={
+                        guardResult.merged.safeToEdit
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                          : "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/20"
+                      }
+                    >
+                      {guardResult.merged.safeToEdit
+                        ? "Sûr à éditer"
+                        : "Prudence — champs orphelins"}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
+                    >
+                      Zotero : {guardResult.merged.zoteroFields}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                    >
+                      Mendeley : {guardResult.merged.mendeleyFields}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className="bg-muted text-muted-foreground border-border"
+                    >
+                      Bibliographie : {guardResult.merged.bibliographyFields}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className={
+                        guardResult.merged.orphaned.length > 0
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/20"
+                          : "bg-muted text-muted-foreground border-border"
+                      }
+                    >
+                      Orphelins : {guardResult.merged.orphaned.length}
+                    </Badge>
+                  </div>
+
+                  {guardResult.merged.issues.length > 0 && (
+                    <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
+                      {guardResult.merged.issues.map((issue, index) => (
+                        <li key={index}>{issue}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {guardResult.merged.orphaned.length > 0 && (
+                    <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 space-y-2">
+                      <p className="text-sm font-medium text-rose-700 dark:text-rose-400">
+                        Champs orphelins détectés (begin sans end) — 5 premiers :
+                      </p>
+                      <ul className="space-y-1.5 text-xs text-muted-foreground">
+                        {guardResult.merged.orphaned.slice(0, 5).map((field, index) => (
+                          <li key={`${field.offset}-${index}`} className="font-mono break-all">
+                            offset {field.offset} · {field.kind} ·{" "}
+                            {field.instruction
+                              ? field.instruction.slice(0, 120)
+                              : "(instruction vide)"}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGuardDownloadAudit}
+                    className="gap-2 w-fit"
+                  >
+                    <FileDown className="h-4 w-4" />
+                    Télécharger le journal d&apos;audit (JSON)
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

@@ -6,6 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -27,8 +31,25 @@ import {
   Route,
   BarChart3,
   RefreshCw,
+  Fingerprint,
+  Hash,
+  ShieldCheck,
+  Download,
+  Trash2,
+  ClipboardCopy,
+  ChevronsUpDown,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  CREDIT_ROLES,
+  parseProvenanceMarkers,
+  extractNumericFacts,
+  buildAuthorshipDeclaration,
+  type ProvenanceClaim,
+  type ProvenanceEvidence,
+  type ProvenanceNumericFact,
+  type ProvenanceLedgerData,
+} from "@/lib/provenance/registries";
 
 // ═══════════════════════════════════════════════════
 // Types
@@ -114,6 +135,558 @@ function getSeverityBadge(severity: string) {
 }
 
 // ═══════════════════════════════════════════════════
+// Panneau Provenance & éthique IA (2-a registres)
+// ═══════════════════════════════════════════════════
+
+interface ProvenanceLedgerSummary {
+  id: string;
+  scope: string;
+  scopeId: string | null;
+  title: string;
+  claimCount: number;
+  evidenceCount: number;
+  verifiedCount: number;
+  createdAt: string;
+}
+
+interface ProvenanceLedgerDetail {
+  id: string;
+  title: string;
+  scope: string;
+  claimCount: number;
+  evidenceCount: number;
+  verifiedCount: number;
+  data: ProvenanceLedgerData;
+  validation: string[];
+  declaration: string;
+}
+
+interface ParsedPreview {
+  claims: ProvenanceClaim[];
+  evidences: ProvenanceEvidence[];
+  numericFacts: ProvenanceNumericFact[];
+  issues: string[];
+}
+
+function ProvenancePanel() {
+  const [title, setTitle] = useState("");
+  const [scope, setScope] = useState("manuel");
+  const [rawText, setRawText] = useState("");
+  const [preview, setPreview] = useState<ParsedPreview | null>(null);
+  const [contributor, setContributor] = useState("");
+  const [creditRoles, setCreditRoles] = useState<string[]>([]);
+  const [aiUsage, setAiUsage] = useState("");
+  const [aiTools, setAiTools] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [ledgers, setLedgers] = useState<ProvenanceLedgerSummary[]>([]);
+  const [isLoadingLedgers, setIsLoadingLedgers] = useState(true);
+  const [detail, setDetail] = useState<ProvenanceLedgerDetail | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+
+  const fetchLedgers = useCallback(async () => {
+    setIsLoadingLedgers(true);
+    try {
+      const res = await fetch("/api/provenance");
+      if (!res.ok) throw new Error("Erreur lors du chargement des registres");
+      const json = (await res.json()) as { data: ProvenanceLedgerSummary[] };
+      setLedgers(json.data || []);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur inconnue");
+    } finally {
+      setIsLoadingLedgers(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchLedgers();
+  }, [fetchLedgers]);
+
+  const handlePreview = useCallback(() => {
+    if (rawText.trim().length < 20) {
+      toast.error("Collez d'abord un texte balisé (min 20 caractères).");
+      return;
+    }
+    const parsed = parseProvenanceMarkers(rawText);
+    setPreview({
+      ...parsed,
+      numericFacts: extractNumericFacts(rawText),
+    });
+    if (parsed.claims.length > 0) {
+      toast.success(
+        `${parsed.claims.length} claim(s) et ${parsed.evidences.length} evidence(s) extraits`
+      );
+    }
+  }, [rawText]);
+
+  const handleSave = useCallback(async () => {
+    if (!title.trim()) {
+      toast.error("Renseignez un titre de registre.");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/provenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope,
+          title: title.trim(),
+          rawText,
+          authorship: {
+            contributor: contributor.trim(),
+            creditRoles,
+            aiUsage: aiUsage.trim(),
+            aiTools: aiTools
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          },
+        }),
+      });
+      const json = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) throw new Error(json.error || `Erreur HTTP ${res.status}`);
+      toast.success(json.message || "Registre enregistré");
+      setPreview(null);
+      await fetchLedgers();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur inconnue");
+    } finally {
+      setIsSaving(false);
+    }
+  }, [title, scope, rawText, contributor, creditRoles, aiUsage, aiTools, fetchLedgers]);
+
+  const handleToggleVerified = useCallback(
+    async (ledgerId: string, claimId: string) => {
+      try {
+        const res = await fetch(`/api/provenance?id=${encodeURIComponent(ledgerId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ claimId }),
+        });
+        const json = (await res.json()) as { message?: string; error?: string };
+        if (!res.ok) throw new Error(json.error || `Erreur HTTP ${res.status}`);
+        toast.success(json.message || "Statut mis à jour");
+        await fetchLedgers();
+        await fetchDetail(ledgerId);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erreur inconnue");
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fetchLedgers]
+  );
+
+  const fetchDetail = useCallback(async (ledgerId: string) => {
+    setIsLoadingDetail(true);
+    try {
+      const res = await fetch(`/api/provenance?id=${encodeURIComponent(ledgerId)}`);
+      if (!res.ok) throw new Error("Registre introuvable");
+      const json = (await res.json()) as ProvenanceLedgerDetail;
+      setDetail(json);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur inconnue");
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, []);
+
+  const handleDelete = useCallback(
+    async (ledgerId: string) => {
+      try {
+        const res = await fetch(`/api/provenance?id=${encodeURIComponent(ledgerId)}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) throw new Error("Suppression impossible");
+        toast.success("Registre supprimé");
+        if (detail?.id === ledgerId) setDetail(null);
+        await fetchLedgers();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erreur inconnue");
+      }
+    },
+    [detail, fetchLedgers]
+  );
+
+  const handleExportMd = useCallback(async (ledgerId: string, exportTitle: string) => {
+    try {
+      const res = await fetch(`/api/provenance?id=${encodeURIComponent(ledgerId)}&export=markdown`);
+      if (!res.ok) throw new Error("Export impossible");
+      const md = await res.text();
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `registre-provenance-${exportTitle.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Export Markdown téléchargé");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur inconnue");
+    }
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Aperçu du texte balisé */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Fingerprint className="h-5 w-5" />
+            Registres de provenance
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Annotez votre texte avec [claim:C001][evidence:E001] puis enregistrez le registre : chaque
+            assertion reçoit un identifiant stable et un hash SHA-256. La vérification effective des
+            sources reste humaine — « A fluent sentence is not evidence ».
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col md:flex-row gap-3">
+            <div className="flex flex-col gap-1.5 flex-1">
+              <Label className="text-xs font-medium">Titre du registre</Label>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex. : Chapitre 2 — affirmations sur le terrain"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 w-full md:w-48">
+              <Label className="text-xs font-medium">Portée</Label>
+              <Select value={scope} onValueChange={setScope}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="manuel">Manuel</SelectItem>
+                  <SelectItem value="chapitre">Chapitre</SelectItem>
+                  <SelectItem value="article">Article</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-xs font-medium">Texte balisé (claims et evidences)</Label>
+            <Textarea
+              value={rawText}
+              onChange={(e) => setRawText(e.target.value)}
+              rows={5}
+              placeholder={
+                "Le mobile money réduit les coûts de transaction de 40 % [claim:C001][evidence:E001,E002].\nL'adoption varie selon le genre [claim:C002][evidence:E003]."
+              }
+              className="font-mono text-xs min-h-24 max-h-48 overflow-y-auto"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handlePreview} className="gap-2 min-h-11">
+              <Hash className="h-4 w-4" />
+              Extraire les registres (aperçu)
+            </Button>
+            <Button
+              onClick={handleSave}
+              disabled={isSaving || !title.trim() || rawText.trim().length < 20}
+              className="gap-2 min-h-11"
+            >
+              {isSaving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Enregistrement...
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-4 w-4" />
+                  Enregistrer le registre
+                </>
+              )}
+            </Button>
+          </div>
+
+          {preview && (
+            <div className="space-y-3 pt-2 border-t">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-0">
+                  {preview.claims.length} claim(s)
+                </Badge>
+                <Badge variant="secondary" className="bg-violet-500/15 text-violet-700 dark:text-violet-400 border-0">
+                  {preview.evidences.length} evidence(s)
+                </Badge>
+                <Badge variant="secondary" className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-0">
+                  {preview.numericFacts.length} fait(s) numérique(s)
+                </Badge>
+              </div>
+              {preview.issues.length > 0 && (
+                <div className="space-y-1">
+                  {preview.issues.slice(0, 4).map((issue, i) => (
+                    <p key={i} className="text-xs text-amber-600 dark:text-amber-400 flex items-start gap-1">
+                      <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
+                      {issue}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {preview.claims.length > 0 && (
+                <div className="rounded-lg border max-h-48 overflow-y-auto divide-y">
+                  {preview.claims.map((c) => (
+                    <div key={c.id} className="p-2.5">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="outline" className="font-mono text-[10px]">{c.id}</Badge>
+                        <span className="text-[10px] text-muted-foreground font-mono">
+                          {c.evidenceIds.length > 0 ? c.evidenceIds.join(", ") : "aucune evidence"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{c.excerpt}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Auteur·e et éthique IA */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" />
+            Auteur·e et éthique IA (CRediT)
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Déclaration de contribution (CRediT) et déclaration d&apos;usage de l&apos;IA — jointes au registre
+            et exportables (format attendu par les revues et écoles doctorales).
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-col md:flex-row gap-3">
+            <div className="flex flex-col gap-1.5 flex-1">
+              <Label className="text-xs font-medium">Contributeur·rice principal·e</Label>
+              <Input
+                value={contributor}
+                onChange={(e) => setContributor(e.target.value)}
+                placeholder="Prénom Nom"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 flex-1">
+              <Label className="text-xs font-medium">Outils IA (séparés par des virgules)</Label>
+              <Input
+                value={aiTools}
+                onChange={(e) => setAiTools(e.target.value)}
+                placeholder="Ex. : Ma Thèse (orchestre), Claude (relecture)"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label className="text-xs font-medium">Rôles CRediT</Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {CREDIT_ROLES.map((role) => (
+                <label
+                  key={role}
+                  className="flex items-center gap-2 rounded-md border p-2 text-sm cursor-pointer hover:bg-muted/50"
+                >
+                  <Checkbox
+                    checked={creditRoles.includes(role)}
+                    onCheckedChange={(checked) => {
+                      setCreditRoles((prev) =>
+                        checked ? [...prev, role] : prev.filter((r) => r !== role)
+                      );
+                    }}
+                  />
+                  <span className="truncate">{role}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label className="text-xs font-medium">Déclaration d&apos;usage de l&apos;IA</Label>
+            <Textarea
+              value={aiUsage}
+              onChange={(e) => setAiUsage(e.target.value)}
+              rows={3}
+              placeholder="Décrivez précisément ce que l'IA a produit (brouillons, reformulations, traductions) et ce qui reste de votre responsabilité (vérification des sources, décisions scientifiques)."
+              className="text-sm min-h-20 max-h-40 overflow-y-auto"
+            />
+          </div>
+
+          {contributor && (
+            <details>
+              <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
+                Prévisualiser la déclaration générée
+              </summary>
+              <pre className="mt-2 rounded-lg border p-3 text-xs whitespace-pre-wrap font-mono bg-muted/30 max-h-56 overflow-y-auto">
+                {buildAuthorshipDeclaration(
+                  { contributor, creditRoles, aiUsage, aiTools: aiTools.split(",").map((s) => s.trim()).filter(Boolean) },
+                  { title: title || "sans titre", claimCount: preview?.claims.length ?? 0, verifiedCount: 0 }
+                )}
+              </pre>
+            </details>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Registres enregistrés */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Registres enregistrés
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoadingLedgers ? (
+            <div className="space-y-2 py-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : ledgers.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              Aucun registre enregistré — créez le premier ci-dessus.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {ledgers.map((l) => (
+                <div key={l.id} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{l.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {l.scope} · {l.claimCount} claim(s) · {l.verifiedCount} vérifié(s) ·{" "}
+                        {new Date(l.createdAt).toLocaleDateString("fr-FR")}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 min-h-9"
+                        onClick={() => (detail?.id === l.id ? setDetail(null) : void fetchDetail(l.id))}
+                      >
+                        <ChevronsUpDown className="h-3.5 w-3.5" />
+                        {detail?.id === l.id ? "Masquer" : "Détails"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 min-h-9"
+                        onClick={() => void handleExportMd(l.id, l.title)}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        MD
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5 min-h-9 text-red-600 hover:text-red-700"
+                        onClick={() => void handleDelete(l.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {detail?.id === l.id && (
+                    <div className="mt-3 pt-3 border-t space-y-3">
+                      {isLoadingDetail ? (
+                        <Skeleton className="h-20 w-full" />
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap gap-2">
+                            <Badge variant="outline" className="text-[10px]">
+                              {detail.data.claims.length} claims
+                            </Badge>
+                            <Badge variant="outline" className="text-[10px]">
+                              {detail.data.evidences.length} evidences
+                            </Badge>
+                            <Badge variant="outline" className="text-[10px]">
+                              {detail.data.consistency.numericFacts.length} faits numériques
+                            </Badge>
+                          </div>
+
+                          <div className="rounded-lg border max-h-56 overflow-y-auto divide-y">
+                            {detail.data.claims.map((c) => (
+                              <div key={c.id} className="p-2.5 flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                    <Badge variant="outline" className="font-mono text-[10px]">{c.id}</Badge>
+                                    {c.status === "verifie" ? (
+                                      <Badge variant="secondary" className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-0">vérifié</Badge>
+                                    ) : (
+                                      <Badge variant="secondary" className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border-0">non vérifié</Badge>
+                                    )}
+                                    {c.hash && (
+                                      <span className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
+                                        <Hash className="h-2.5 w-2.5" />
+                                        {c.hash.slice(0, 8)}…
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-muted-foreground">{c.excerpt}</p>
+                                  {c.evidenceIds.length > 0 && (
+                                    <p className="text-[10px] text-muted-foreground mt-0.5 font-mono">
+                                      evidences : {c.evidenceIds.join(", ")}
+                                    </p>
+                                  )}
+                                </div>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="shrink-0 min-h-9 text-xs"
+                                  onClick={() => void handleToggleVerified(detail.id, c.id)}
+                                >
+                                  {c.status === "verifie" ? "Révoquer" : "Vérifié"}
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+
+                          {detail.validation.length > 0 && (
+                            <div className="space-y-1">
+                              {detail.validation.slice(0, 6).map((issue, i) => (
+                                <p key={i} className="text-xs text-amber-600 dark:text-amber-400 flex items-start gap-1">
+                                  <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
+                                  {issue}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs text-muted-foreground">Déclaration CRediT + IA générée</p>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1.5 min-h-9"
+                              onClick={() => {
+                                void navigator.clipboard
+                                  .writeText(detail.declaration)
+                                  .then(() => toast.success("Déclaration copiée"))
+                                  .catch(() => toast.error("Copie impossible"));
+                              }}
+                            >
+                              <ClipboardCopy className="h-3.5 w-3.5" />
+                              Copier
+                            </Button>
+                          </div>
+                          <pre className="rounded-lg border p-3 text-xs whitespace-pre-wrap font-mono bg-muted/30 max-h-56 overflow-y-auto">
+                            {detail.declaration}
+                          </pre>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════
 // Main Component
 // ═══════════════════════════════════════════════════
 
@@ -125,6 +698,7 @@ export function AlignementPreuvesPage() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("chapters");
+  const [viewMode, setViewMode] = useState<"alignement" | "provenance">("alignement");
 
   // Fetch theses
   useEffect(() => {
@@ -201,7 +775,31 @@ export function AlignementPreuvesPage() {
         </p>
       </div>
 
-      {isLoadingTheses ? (
+      {/* Sélecteur de vue : audit citations / registres de provenance */}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={viewMode === "alignement" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setViewMode("alignement")}
+          className="gap-1.5 min-h-11"
+        >
+          <Link2 className="h-3.5 w-3.5" />
+          Audit citations ↔ références
+        </Button>
+        <Button
+          variant={viewMode === "provenance" ? "default" : "outline"}
+          size="sm"
+          onClick={() => setViewMode("provenance")}
+          className="gap-1.5 min-h-11"
+        >
+          <Fingerprint className="h-3.5 w-3.5" />
+          Provenance &amp; éthique IA
+        </Button>
+      </div>
+
+      {viewMode === "provenance" && <ProvenancePanel />}
+
+      {viewMode === "alignement" && isLoadingTheses ? (
         <Card>
           <CardContent className="py-8 space-y-3">
           <Skeleton className="h-5 w-1/4" />
@@ -209,14 +807,14 @@ export function AlignementPreuvesPage() {
           <Skeleton className="h-10 w-full" />
         </CardContent>
         </Card>
-      ) : theses.length === 0 ? (
+      ) : viewMode === "alignement" && theses.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <BookOpen className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
             <p className="text-muted-foreground">Aucune thèse disponible.</p>
           </CardContent>
         </Card>
-      ) : (
+      ) : viewMode === "alignement" && (
         <>
           {/* Controls */}
           <Card>

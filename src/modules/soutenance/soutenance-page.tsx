@@ -14,11 +14,16 @@ import {
   GraduationCap,
   BookOpen,
   Lightbulb,
+  Flag,
+  RotateCcw,
+  FileDown,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -34,6 +39,14 @@ import {
 import { useAppStore } from "@/lib/stores/app-store";
 import { useThesis } from "@/modules/editor/hooks/use-thesis";
 import { useToast } from "@/hooks/use-toast";
+import {
+  JURY_RED_FLAGS,
+  JURY_RED_FLAG_CATEGORY_META,
+  computeJuryRisk,
+  redFlagsToMarkdown,
+  type JuryRedFlagCategory,
+  type JuryRiskLevel,
+} from "@/lib/jury/red-flags";
 
 // ═══════════════════════════════════════
 // Module Soutenance — préparation de la soutenance orale
@@ -88,6 +101,38 @@ const ARTEFACT_LABELS: Record<ArtefactType, string> = {
   eli5: "les explications simplifiées",
 };
 
+/** Ordre d'affichage des catégories de red flags du jury. */
+const RED_FLAG_CATEGORY_ORDER: JuryRedFlagCategory[] = [
+  "methodes",
+  "resultats",
+  "discussion",
+  "references",
+  "figures",
+  "ethique",
+  "presentation",
+];
+
+/** Styles de Badge par niveau de risque (faible émeraude, modéré ambre, élevé rose). */
+const RISK_LEVEL_BADGE_STYLES: Record<JuryRiskLevel, string> = {
+  faible:
+    "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  "modéré":
+    "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  "élevé":
+    "border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-300",
+};
+
+/** Styles de la barre de progression par niveau de risque (piste neutre, valeur colorée). */
+const RISK_LEVEL_PROGRESS_STYLES: Record<JuryRiskLevel, string> = {
+  faible: "bg-neutral-200 dark:bg-neutral-800 [&>div]:bg-emerald-500",
+  "modéré": "bg-neutral-200 dark:bg-neutral-800 [&>div]:bg-amber-500",
+  "élevé": "bg-neutral-200 dark:bg-neutral-800 [&>div]:bg-rose-500",
+};
+
+/** Case à coché d'un red flag actif : « risque présent » (rose, pas la couleur de réussite). */
+const RED_FLAG_CHECKBOX_STYLES =
+  "data-[state=checked]:border-rose-600 data-[state=checked]:bg-rose-600 data-[state=checked]:text-white";
+
 /** Format texte lisible des slides pour le presse-papiers. */
 function slidesToText(slides: SoutenanceSlide[]): string {
   return slides
@@ -132,6 +177,10 @@ export function SoutenancePage() {
 
   const [durationMin, setDurationMin] = useState<string>("15");
   const [regenTarget, setRegenTarget] = useState<ArtefactType | null>(null);
+  const [redFlagAnswers, setRedFlagAnswers] = useState<Record<string, boolean>>({});
+
+  // Auto-audit des red flags : calcul déterministe local, recalculé à chaque rendu.
+  const juryRisk = computeJuryRisk(redFlagAnswers);
 
   const {
     data: record,
@@ -227,6 +276,44 @@ export function SoutenancePage() {
     }
   }
 
+  /** Coche ou décoche un red flag (coché = risque présent). */
+  function toggleRedFlag(id: string, checked: boolean | "indeterminate") {
+    setRedFlagAnswers((prev) => ({ ...prev, [id]: checked === true }));
+  }
+
+  /**
+   * Exporte le rapport Markdown de l'auto-audit : copie dans le presse-papiers,
+   * avec repli sur un téléchargement Blob si le presse-papiers est refusé.
+   */
+  async function exportRedFlagsMarkdown() {
+    const markdown = redFlagsToMarkdown(juryRisk.score, juryRisk.level, juryRisk.flagged);
+    try {
+      await navigator.clipboard.writeText(markdown);
+      toast({ title: "Rapport Markdown copié dans le presse-papiers" });
+      return;
+    } catch {
+      // Presse-papiers indisponible : repli sur le téléchargement ci-dessous.
+    }
+    try {
+      const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "red-flags-soutenance.md";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast({ title: "Rapport Markdown téléchargé" });
+    } catch {
+      toast({
+        title: "Export impossible",
+        description: "Ni le presse-papiers ni le téléchargement n'ont abouti.",
+        variant: "destructive",
+      });
+    }
+  }
+
   const slides = record?.slides ?? [];
   const speech = record?.speech ?? "";
   const questions = record?.questions ?? [];
@@ -265,7 +352,7 @@ export function SoutenancePage() {
         </Card>
       ) : (
         <Tabs defaultValue="slides" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-5">
             <TabsTrigger value="slides" className="gap-1.5">
               <Presentation className="h-4 w-4" />
               <span className="hidden sm:inline">Slides</span>
@@ -281,6 +368,10 @@ export function SoutenancePage() {
             <TabsTrigger value="eli5" className="gap-1.5">
               <Lightbulb className="h-4 w-4" />
               <span className="hidden sm:inline">ELI5</span>
+            </TabsTrigger>
+            <TabsTrigger value="redflags" className="gap-1.5">
+              <Flag className="h-4 w-4" />
+              <span className="hidden sm:inline">Red flags</span>
             </TabsTrigger>
           </TabsList>
 
@@ -626,6 +717,162 @@ export function SoutenancePage() {
                 ))}
               </div>
             )}
+          </TabsContent>
+
+          {/* ── Onglet Red flags — auto-audit déterministe avant la soutenance ── */}
+          <TabsContent value="redflags" className="space-y-4">
+            {/* Carte intro */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Flag className="h-5 w-5" />
+                  Red flags du jury
+                </CardTitle>
+                <CardDescription>
+                  Auto-audit avant la soutenance : détectez les signaux que le jury associe aux
+                  manuscrits fragiles — tirés de la taxonomie de peer-review et des biais de recherche.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+
+            {/* Résumé persistant en haut de l'onglet */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Synthèse de l&apos;auto-audit</CardTitle>
+                <CardDescription>
+                  Score calculé localement à partir des red flags cochés — aucune donnée ne quitte le navigateur.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <Badge variant="outline" className={RISK_LEVEL_BADGE_STYLES[juryRisk.level]}>
+                    Niveau : {juryRisk.level}
+                  </Badge>
+                  <span className="text-sm font-medium">
+                    {juryRisk.flagged.length} / {JURY_RED_FLAGS.length} red flags détectés
+                  </span>
+                  <span className="text-sm text-muted-foreground">Score : {juryRisk.score} / 100</span>
+                </div>
+                <Progress
+                  value={juryRisk.score}
+                  aria-label="Score de risque de l'auto-audit"
+                  className={RISK_LEVEL_PROGRESS_STYLES[juryRisk.level]}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setRedFlagAnswers({})}
+                    disabled={juryRisk.flagged.length === 0}
+                    className="gap-2"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Réinitialiser
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={exportRedFlagsMarkdown}
+                    disabled={juryRisk.flagged.length === 0}
+                    className="gap-2"
+                  >
+                    <FileDown className="h-4 w-4" />
+                    Exporter en Markdown
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Conseils affichés dès qu'au moins un red flag est coché */}
+            {juryRisk.flagged.length > 0 && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Conseils prioritaires</CardTitle>
+                  <CardDescription>
+                    Recommandations génériques, puis astuce ciblée pour chacun des premiers red flags détectés.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-2">
+                    {juryRisk.advice.map((advice, index) => (
+                      <li key={`redflag-advice-${index}`} className="flex gap-2 text-sm leading-relaxed">
+                        <span aria-hidden="true" className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400">
+                          •
+                        </span>
+                        <span>{advice}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Une carte par catégorie */}
+            {RED_FLAG_CATEGORY_ORDER.map((category) => {
+              const meta = JURY_RED_FLAG_CATEGORY_META[category];
+              const categoryFlags = JURY_RED_FLAGS.filter((flag) => flag.category === category);
+              const categoryFlagged = categoryFlags.filter(
+                (flag) => redFlagAnswers[flag.id] === true
+              ).length;
+              return (
+                <Card key={`redflags-${category}`}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <CardTitle className="text-base">{meta.label}</CardTitle>
+                      {categoryFlagged > 0 && (
+                        <Badge
+                          variant="secondary"
+                          className="bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                        >
+                          {categoryFlagged} risque{categoryFlagged > 1 ? "s" : ""} présent
+                          {categoryFlagged > 1 ? "s" : ""}
+                        </Badge>
+                      )}
+                    </div>
+                    <CardDescription>{meta.description}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {categoryFlags.map((flag) => {
+                      const checked = redFlagAnswers[flag.id] === true;
+                      return (
+                        <div
+                          key={flag.id}
+                          className={
+                            checked
+                              ? "space-y-2 rounded-md border border-rose-500/40 bg-rose-500/5 p-3"
+                              : "space-y-2 rounded-md border p-3"
+                          }
+                        >
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              id={`redflag-${flag.id}`}
+                              checked={checked}
+                              onCheckedChange={(value) => toggleRedFlag(flag.id, value)}
+                              className={`mt-0.5 ${RED_FLAG_CHECKBOX_STYLES}`}
+                            />
+                            <div className="min-w-0 space-y-0.5">
+                              <label
+                                htmlFor={`redflag-${flag.id}`}
+                                className="text-sm font-medium leading-snug cursor-pointer"
+                              >
+                                {flag.checkQuestion}
+                              </label>
+                              <p className="text-xs text-muted-foreground">{flag.label}</p>
+                            </div>
+                          </div>
+                          {checked && (
+                            <p className="rounded-md bg-rose-500/10 px-3 py-2 text-xs leading-relaxed">
+                              <span className="font-semibold text-rose-700 dark:text-rose-300">
+                                Risque présent —{" "}
+                              </span>
+                              {flag.tip}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </TabsContent>
         </Tabs>
       )}

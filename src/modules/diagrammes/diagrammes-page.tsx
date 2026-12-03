@@ -20,6 +20,10 @@ import {
   Edit3,
   LayoutTemplate,
   Download,
+  AlertTriangle,
+  Gauge,
+  Loader2,
+  Ruler,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +40,18 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
+import { Switch } from "@/components/ui/switch";
+import {
+  DPI_STANDARDS,
+  DPI_STANDARDS_LABELS,
+  FIGURE_QUALITY_THRESHOLDS,
+  JOURNAL_FIGURE_SPECS,
+  JOURNAL_SPECS_NOTE,
+  OKABE_ITO_PALETTE,
+  validateFigureSpec,
+} from "@/lib/figures/publication-specs";
 import {
   Dialog,
   DialogContent,
@@ -115,6 +131,25 @@ interface DiagramState {
   connections: DiagramConnection[];
   columns: ComparatifColumn[];
   rows: ComparatifRow[];
+}
+
+// Types de l'onglet Publication (normes de publication + boucle qualité)
+type PublicationDocKind = "poster" | "thesis" | "preprint" | "journal";
+
+interface FigureEvaluation {
+  index: number;
+  score: number | null;
+  verdict: string;
+  suggestions: string[];
+  passed: boolean | null;
+}
+
+interface FigureQualityResult {
+  evaluations: FigureEvaluation[];
+  best: number | null;
+  threshold: number;
+  allBelowThreshold: boolean;
+  thresholdMap: Record<string, number>;
 }
 
 const DIAGRAM_TYPES: { value: DiagramType; label: string; icon: React.ReactNode; description: string }[] = [
@@ -973,6 +1008,80 @@ Pour une carte conceptuelle : utilise parentId.`;
     setConnectionDialogOpen(false);
   }, [connFrom, connTo, connLabel]);
 
+  // ---- Publication : normes par journal (validation en direct) ----
+
+  const [pubJournal, setPubJournal] = useState("generic");
+  const [pubLayout, setPubLayout] = useState<"single" | "double">("single");
+  const [pubDpi, setPubDpi] = useState("300");
+  const [pubFontPt, setPubFontPt] = useState("8");
+  const [pubColorCount, setPubColorCount] = useState("");
+  const [pubJpeg, setPubJpeg] = useState(false);
+
+  const pubSpec = JOURNAL_FIGURE_SPECS[pubJournal];
+  const pubValidation = validateFigureSpec({
+    journalId: pubJournal,
+    layout: pubLayout,
+    dpi: Number(pubDpi) || 0,
+    fontPt: Number(pubFontPt) || 0,
+    usesJpeg: pubJpeg,
+    colorCount: pubColorCount.trim() === "" ? undefined : Number(pubColorCount),
+  });
+
+  // ---- Publication : boucle qualité à seuil (juge IA) ----
+  // Textarea indépendante : l'état `aiPrompt` du constructeur est lié à la
+  // boîte de dialogue « Générer par IA » et réinitialisé après chaque usage.
+  const [qualityDescription, setQualityDescription] = useState("");
+  const [qualityKind, setQualityKind] = useState<PublicationDocKind>("thesis");
+  const [qualityLoading, setQualityLoading] = useState(false);
+  const [qualityResult, setQualityResult] = useState<FigureQualityResult | null>(null);
+
+  const handleEvaluateQuality = useCallback(async () => {
+    const desc = qualityDescription.trim();
+    if (desc.length < 20) {
+      toast.error("La description doit contenir au moins 20 caractères.");
+      return;
+    }
+    setQualityLoading(true);
+    try {
+      const res = await fetch("/api/figure-quality", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          withAiConfig({ description: desc, kind: qualityKind, candidates: [] })
+        ),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(
+          (err && typeof err.error === "string" && err.error) ||
+            "Erreur lors de l'évaluation de la qualité de la figure."
+        );
+      }
+      const data = (await res.json()) as FigureQualityResult;
+      setQualityResult(data);
+      toast.success("Évaluation terminée");
+    } catch (err) {
+      console.error("[Diagrammes] figure-quality error:", err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Erreur lors de l'évaluation de la qualité de la figure."
+      );
+    } finally {
+      setQualityLoading(false);
+    }
+  }, [qualityDescription, qualityKind, withAiConfig]);
+
+  const bestEvaluation =
+    qualityResult && qualityResult.best !== null
+      ? qualityResult.evaluations.find((e) => e.index === qualityResult.best) ?? null
+      : null;
+  const bestPassed =
+    bestEvaluation !== null &&
+    bestEvaluation.score !== null &&
+    qualityResult !== null &&
+    bestEvaluation.score >= qualityResult.threshold;
+
   const currentTypeConfig = DIAGRAM_TYPES.find((t) => t.value === diagram.type);
 
   // ═══════════════════════════════════════════════
@@ -1084,6 +1193,10 @@ Pour une carte conceptuelle : utilise parentId.`;
           <TabsTrigger value="templates" className="gap-1.5">
             <LayoutTemplate className="h-3.5 w-3.5" />
             Modèles
+          </TabsTrigger>
+          <TabsTrigger value="publication" className="gap-1.5">
+            <Ruler className="h-3.5 w-3.5" />
+            Publication
           </TabsTrigger>
         </TabsList>
 
@@ -1530,6 +1643,359 @@ Pour une carte conceptuelle : utilise parentId.`;
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* ═══ PUBLICATION TAB ═══ */}
+        <TabsContent value="publication">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            {/* Card A — Normes de publication par journal */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold">
+                  Normes de publication par journal
+                </CardTitle>
+                <CardDescription>
+                  Vérifiez la conformité de la figure aux contraintes éditoriales
+                  avant export (largeur, résolution, police, format).
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0 flex flex-col gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="pub-journal">Journal / contexte éditorial</Label>
+                    <Select value={pubJournal} onValueChange={setPubJournal}>
+                      <SelectTrigger id="pub-journal" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.values(JOURNAL_FIGURE_SPECS).map((spec) => (
+                          <SelectItem key={spec.id} value={spec.id}>
+                            {spec.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="pub-layout">Mise en page</Label>
+                    <Select
+                      value={pubLayout}
+                      onValueChange={(v) => setPubLayout(v as "single" | "double")}
+                    >
+                      <SelectTrigger id="pub-layout" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="single">Colonne simple</SelectItem>
+                        <SelectItem value="double">Double colonnes</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="pub-dpi">Résolution (DPI)</Label>
+                    <Input
+                      id="pub-dpi"
+                      type="number"
+                      min={1}
+                      step={50}
+                      value={pubDpi}
+                      onChange={(e) => setPubDpi(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="pub-font">Taille de police (pt)</Label>
+                    <Input
+                      id="pub-font"
+                      type="number"
+                      min={1}
+                      step={0.5}
+                      value={pubFontPt}
+                      onChange={(e) => setPubFontPt(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="pub-colors">Nombre de couleurs (optionnel)</Label>
+                    <Input
+                      id="pub-colors"
+                      type="number"
+                      min={1}
+                      placeholder="Ex : 6"
+                      value={pubColorCount}
+                      onChange={(e) => setPubColorCount(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-center gap-3 sm:pt-6">
+                    <Switch id="pub-jpeg" checked={pubJpeg} onCheckedChange={setPubJpeg} />
+                    <Label htmlFor="pub-jpeg" className="font-normal cursor-pointer">
+                      Exporter en JPEG
+                    </Label>
+                  </div>
+                </div>
+
+                {/* Résumé de la norme sélectionnée */}
+                {pubSpec && (
+                  <div className="rounded-md border bg-muted/30 px-3 py-2.5 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground mb-0.5">{pubSpec.label}</p>
+                    <p>
+                      Largeur : {pubSpec.singleMm} mm (colonne simple) / {pubSpec.doubleMm} mm
+                      (double) · DPI min {pubSpec.dpiMin} · police min {pubSpec.fontMinPt} pt
+                    </p>
+                    <p className="mt-1 italic leading-relaxed">{pubSpec.notes}</p>
+                  </div>
+                )}
+
+                {/* Validation en direct */}
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Largeur recommandée :
+                    </span>
+                    {pubValidation.recommendedMm !== null ? (
+                      <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-0">
+                        {pubValidation.recommendedMm} mm
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">Inconnue</Badge>
+                    )}
+                    {pubValidation.ok ? (
+                      <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-0">
+                        Conforme
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-0">
+                        {pubValidation.warnings.length} avertissement
+                        {pubValidation.warnings.length > 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                  </div>
+                  {pubValidation.warnings.map((w, i) => (
+                    <Badge
+                      key={i}
+                      variant="outline"
+                      className="w-fit max-w-full whitespace-normal text-left bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-normal"
+                    >
+                      {w}
+                    </Badge>
+                  ))}
+                  <p className="text-[11px] italic text-muted-foreground">
+                    {JOURNAL_SPECS_NOTE}
+                  </p>
+                </div>
+
+                {/* Palette Okabe-Ito */}
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Palette Okabe-Ito — 8 couleurs sûres pour daltoniens
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {OKABE_ITO_PALETTE.map((color) => (
+                      <div
+                        key={color.hex}
+                        title={`${color.name} (${color.hex})`}
+                        className="h-6 w-6 rounded-full border border-neutral-300 dark:border-neutral-600"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                {/* Standards DPI */}
+                <div className="rounded-md border px-3 py-2.5 text-xs text-muted-foreground">
+                  <p className="font-medium text-foreground mb-1">
+                    Standards DPI par type de figure
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {(Object.keys(DPI_STANDARDS) as (keyof typeof DPI_STANDARDS)[]).map(
+                      (key) => (
+                        <li key={key}>
+                          {DPI_STANDARDS_LABELS[key]} :{" "}
+                          <span className="font-medium text-foreground">
+                            {DPI_STANDARDS[key]} DPI
+                          </span>
+                        </li>
+                      )
+                    )}
+                  </ul>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Card B — Boucle qualité à seuil (juge IA) */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold">
+                  Boucle qualité à seuil (juge IA)
+                </CardTitle>
+                <CardDescription>
+                  Générez, évaluez la figure sur 0 à 10, puis régénérez ou améliorez
+                  la description tant que le score reste sous le seuil du contexte.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0 flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="quality-description">Description de la figure</Label>
+                  <Textarea
+                    id="quality-description"
+                    placeholder="Décrivez la figure à évaluer : type de diagramme, éléments visuels, labels, couleurs, destination (poster, article, thèse...). Minimum 20 caractères."
+                    value={qualityDescription}
+                    onChange={(e) => setQualityDescription(e.target.value)}
+                    className="min-h-[110px]"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {qualityDescription.trim().length} / 8000 caractères (minimum 20)
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-end gap-4">
+                  <div className="flex flex-col gap-2 flex-1">
+                    <Label htmlFor="quality-kind">Type de document</Label>
+                    <Select
+                      value={qualityKind}
+                      onValueChange={(v) => setQualityKind(v as PublicationDocKind)}
+                    >
+                      <SelectTrigger id="quality-kind" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="poster">Poster scientifique</SelectItem>
+                        <SelectItem value="thesis">Thèse / mémoire</SelectItem>
+                        <SelectItem value="preprint">Prépublication (preprint)</SelectItem>
+                        <SelectItem value="journal">Article de journal</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    onClick={handleEvaluateQuality}
+                    disabled={qualityLoading || qualityDescription.trim().length < 20}
+                    className="gap-2 bg-violet-600 hover:bg-violet-700 text-white"
+                  >
+                    {qualityLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Gauge className="h-4 w-4" />
+                    )}
+                    Évaluer la qualité
+                  </Button>
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  Seuils par contexte : poster {FIGURE_QUALITY_THRESHOLDS.poster} · thèse{" "}
+                  {FIGURE_QUALITY_THRESHOLDS.thesis} · preprint{" "}
+                  {FIGURE_QUALITY_THRESHOLDS.preprint} · journal{" "}
+                  {FIGURE_QUALITY_THRESHOLDS.journal} — un score de 7 est bon, 8 est
+                  publication-ready.
+                </p>
+
+                {qualityResult && (
+                  <div className="flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className="bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300 border-0">
+                        Seuil appliqué : {qualityResult.threshold} / 10
+                      </Badge>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {qualityResult.evaluations.length} candidat
+                        {qualityResult.evaluations.length > 1 ? "s" : ""} évalué
+                        {qualityResult.evaluations.length > 1 ? "s" : ""}
+                      </Badge>
+                    </div>
+
+                    {qualityResult.evaluations.map((ev) => (
+                      <div
+                        key={ev.index}
+                        className="rounded-md border px-3 py-3 flex flex-col gap-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-medium">
+                            {ev.index === 0 ? "Figure principale" : `Candidat n°${ev.index + 1}`}
+                          </span>
+                          {ev.score === null ? (
+                            <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-0">
+                              Score non exploitable — réévaluez
+                            </Badge>
+                          ) : (
+                            <Badge
+                              className={
+                                ev.passed
+                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-0"
+                                  : "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300 border-0"
+                              }
+                            >
+                              {ev.score.toFixed(1)} / 10 ·{" "}
+                              {ev.passed ? "seuil atteint" : "sous le seuil"}
+                            </Badge>
+                          )}
+                        </div>
+
+                        {ev.score !== null && (
+                          <Progress
+                            value={ev.score * 10}
+                            aria-label={`Score du candidat ${ev.index + 1} sur 10`}
+                            className={cn(
+                              "h-2",
+                              ev.passed
+                                ? "[&_[data-slot=progress-indicator]]:bg-emerald-500"
+                                : "[&_[data-slot=progress-indicator]]:bg-rose-500"
+                            )}
+                          />
+                        )}
+
+                        {ev.verdict && (
+                          <p className="text-sm text-muted-foreground leading-relaxed">
+                            {ev.verdict}
+                          </p>
+                        )}
+
+                        {ev.suggestions.length > 0 && (
+                          <div className="flex flex-col gap-1">
+                            <p className="text-xs font-medium text-muted-foreground">
+                              Suggestions :
+                            </p>
+                            <ul className="list-disc pl-4 space-y-1">
+                              {ev.suggestions.map((s, i) => (
+                                <li
+                                  key={i}
+                                  className="text-xs text-muted-foreground leading-relaxed"
+                                >
+                                  {s}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                    {qualityResult.allBelowThreshold && (
+                      <Alert className="border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 [&>svg]:text-rose-600 dark:[&>svg]:text-rose-400">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>
+                          Toutes les figures sont sous le seuil {qualityResult.threshold}
+                        </AlertTitle>
+                        <AlertDescription>
+                          Régénérez ou améliorez la description, puis relancez
+                          l&apos;évaluation (boucle qualité).
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
+                    {!qualityResult.allBelowThreshold && bestPassed && bestEvaluation && (
+                      <Alert className="border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 [&>svg]:text-emerald-600 dark:[&>svg]:text-emerald-400">
+                        <Check className="h-4 w-4" />
+                        <AlertTitle>
+                          Figure n°{bestEvaluation.index + 1} retenue (score{" "}
+                          {bestEvaluation.score?.toFixed(1)})
+                        </AlertTitle>
+                        <AlertDescription>
+                          Le seuil de {qualityResult.threshold} est atteint : la figure est
+                          prête pour le contexte « {qualityKind} ».
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </TabsContent>
       </Tabs>
 

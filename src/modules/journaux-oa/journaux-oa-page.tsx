@@ -15,7 +15,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -53,6 +55,12 @@ import {
 import { toast } from "sonner";
 import { useAiConfig } from "@/hooks/use-ai-config";
 import { JaneFinder } from "./jane-finder";
+import {
+  VENUE_STYLE_GUIDES,
+  getVenueGuide,
+  venueGuideToMarkdown,
+  type VenueStyleGuide,
+} from "@/lib/venues/style-guides";
 
 // ═══════════════════════════════════════
 // Types
@@ -188,6 +196,12 @@ export function JournauxOaPage() {
   const [predatoryOpen, setPredatoryOpen] = useState(false);
   const [alertChecks, setAlertChecks] = useState<Record<string, boolean>>({});
   const [legitimacyChecks, setLegitimacyChecks] = useState<Record<string, boolean>>({});
+
+  // Style guides state
+  const [venueId, setVenueId] = useState<string>(
+    VENUE_STYLE_GUIDES[0]?.id ?? "nature"
+  );
+  const selectedGuide = useMemo(() => getVenueGuide(venueId), [venueId]);
 
   // Debounce helper
   const handleSearch = useCallback(() => {
@@ -384,6 +398,25 @@ Réponds UNIQUEMENT avec un objet JSON valide (pas de markdown) contenant un tab
     toast.success(`${filteredJournals.length} journaux exportés en CSV`);
   }, [filteredJournals, debouncedQuery]);
 
+  // Markdown export du guide de style sélectionné
+  const exportGuideMarkdown = useCallback(() => {
+    if (!selectedGuide) {
+      toast.error("Aucun guide sélectionné");
+      return;
+    }
+    const md = venueGuideToMarkdown(selectedGuide);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `guide-style-${selectedGuide.id}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success("Guide de style exporté en Markdown");
+  }, [selectedGuide]);
+
   // Predatory detection helpers
   const alertCount = Object.values(alertChecks).filter(Boolean).length;
   const legitimacyCount = Object.values(legitimacyChecks).filter(Boolean).length;
@@ -452,11 +485,12 @@ Réponds UNIQUEMENT avec un objet JSON valide (pas de markdown) contenant un tab
         </p>
       </div>
 
-      {/* Onglets : Catalogue OA / Jane */}
+      {/* Onglets : Catalogue OA / Jane / Guides de style */}
       <Tabs defaultValue="catalogue" className="flex flex-col gap-4">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
+        <TabsList className="grid w-full max-w-lg grid-cols-3">
           <TabsTrigger value="catalogue">Catalogue OA</TabsTrigger>
           <TabsTrigger value="jane">Jane — Où publier ?</TabsTrigger>
+          <TabsTrigger value="styles">Guides de style</TabsTrigger>
         </TabsList>
 
         <TabsContent value="catalogue" className="mt-0 flex flex-col gap-6">
@@ -792,6 +826,74 @@ Réponds UNIQUEMENT avec un objet JSON valide (pas de markdown) contenant un tab
         <TabsContent value="jane" className="mt-0">
           <JaneFinder />
         </TabsContent>
+
+        <TabsContent value="styles" className="mt-0 flex flex-col gap-4">
+          {/* Sélecteur de venue + export */}
+          <Card>
+            <CardHeader className="p-4 pb-3">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-primary" />
+                Guides de style par venue
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Structure attendue, règles de style, attentes des reviewers et
+                motifs de rejet pour les principales venues académiques
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 flex flex-col sm:flex-row gap-3 sm:items-center">
+              <Select value={venueId} onValueChange={setVenueId}>
+                <SelectTrigger className="w-full sm:w-auto sm:min-w-[280px] h-9 text-sm">
+                  <SelectValue placeholder="Choisir une venue" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectLabel>Journaux</SelectLabel>
+                    {VENUE_STYLE_GUIDES.filter((g) => g.family === "journal").map(
+                      (g) => (
+                        <SelectItem key={g.id} value={g.id}>
+                          {g.label}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectGroup>
+                  <SelectGroup>
+                    <SelectLabel>Conférences</SelectLabel>
+                    {VENUE_STYLE_GUIDES.filter(
+                      (g) => g.family === "conference"
+                    ).map((g) => (
+                      <SelectItem key={g.id} value={g.id}>
+                        {g.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  <SelectGroup>
+                    <SelectLabel>Thèse</SelectLabel>
+                    {VENUE_STYLE_GUIDES.filter((g) => g.family === "these").map(
+                      (g) => (
+                        <SelectItem key={g.id} value={g.id}>
+                          {g.label}
+                        </SelectItem>
+                      )
+                    )}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs gap-1.5 sm:ml-auto shrink-0"
+                onClick={exportGuideMarkdown}
+                disabled={!selectedGuide}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Exporter en Markdown
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Guide sélectionné */}
+          {selectedGuide && <VenueGuideView guide={selectedGuide} />}
+        </TabsContent>
       </Tabs>
     </div>
   );
@@ -905,5 +1007,137 @@ function JournalCardsSkeleton() {
         </Card>
       ))}
     </div>
+  );
+}
+
+// ═══════════════════════════════════════
+// Venue Style Guide — métadonnées de famille
+// ═══════════════════════════════════════
+const VENUE_FAMILY_META: Record<
+  VenueStyleGuide["family"],
+  { label: string; badgeClass: string }
+> = {
+  journal: {
+    label: "Journal",
+    badgeClass:
+      "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+  },
+  conference: {
+    label: "Conférence",
+    badgeClass:
+      "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300",
+  },
+  these: {
+    label: "Thèse",
+    badgeClass:
+      "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  },
+};
+
+// ═══════════════════════════════════════
+// Venue Style Guide View
+// ═══════════════════════════════════════
+function VenueGuideView({ guide }: { guide: VenueStyleGuide }) {
+  const family = VENUE_FAMILY_META[guide.family];
+
+  return (
+    <Card>
+      <CardHeader className="p-4 pb-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <CardTitle className="text-base font-semibold leading-tight">
+            {guide.label}
+          </CardTitle>
+          <span
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium shrink-0 ${family.badgeClass}`}
+          >
+            {family.label}
+          </span>
+        </div>
+
+        {/* Quota de citations */}
+        {guide.citationQuota && (
+          <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-2 mt-1">
+            <Badge
+              variant="secondary"
+              className="text-[11px] font-medium shrink-0"
+            >
+              Citations : {guide.citationQuota.min}–{guide.citationQuota.max}
+            </Badge>
+            <span className="text-xs text-muted-foreground leading-relaxed">
+              {guide.citationQuota.note}
+            </span>
+          </div>
+        )}
+      </CardHeader>
+
+      <CardContent className="p-4 pt-0 flex flex-col gap-5">
+        {/* Structure attendue */}
+        <section className="flex flex-col gap-2">
+          <h4 className="text-sm font-semibold flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-primary" />
+            Structure attendue
+          </h4>
+          <ol className="list-decimal list-inside space-y-1.5 text-sm text-foreground/90 leading-relaxed">
+            {guide.structure.map((item, i) => (
+              <li key={i} className="pl-1">
+                {item}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <Separator />
+
+        {/* Règles de style */}
+        <section className="flex flex-col gap-2">
+          <h4 className="text-sm font-semibold">Règles de style</h4>
+          <ul className="list-disc list-inside space-y-1.5 text-sm text-foreground/90 leading-relaxed">
+            {guide.styleRules.map((rule, i) => (
+              <li key={i} className="pl-1">
+                {rule}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Attentes des reviewers */}
+        <section className="flex flex-col gap-2">
+          <h4 className="text-sm font-semibold flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+            <ShieldCheck className="h-4 w-4" />
+            Attentes des reviewers
+          </h4>
+          <ul className="list-disc list-inside space-y-1.5 text-sm text-foreground/90 leading-relaxed">
+            {guide.reviewerExpectations.map((exp, i) => (
+              <li key={i} className="pl-1">
+                {exp}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Top raisons de rejet — alerte rose discrète */}
+        <div className="rounded-lg border border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/20 p-4 flex flex-col gap-2">
+          <h4 className="text-sm font-semibold flex items-center gap-2 text-rose-700 dark:text-rose-300">
+            <AlertTriangle className="h-4 w-4" />
+            Top raisons de rejet
+          </h4>
+          <ol className="list-decimal list-inside space-y-1 text-xs text-rose-700/90 dark:text-rose-300/90 leading-relaxed">
+            {guide.topRejectionReasons.map((reason, i) => (
+              <li key={i} className="pl-1">
+                {reason}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* Notes discrètes */}
+        {guide.notes && (
+          <div className="flex items-start gap-2 text-xs text-muted-foreground leading-relaxed">
+            <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+            <p>{guide.notes}</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

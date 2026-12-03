@@ -33,6 +33,11 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import {
+  COMPLEXITY_TIER_META,
+  scoreQueryComplexity,
+  type ComplexityAssessment,
+} from "@/lib/ai/complexity-router";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -82,6 +87,7 @@ interface ChatMsg {
   latencyMs?: number;
   sources?: SourceItem[];
   error?: string;
+  complexity?: ComplexityAssessment;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -136,6 +142,7 @@ export function ApinexPage() {
   const [maxTokens, setMaxTokens] = useState(1024);
   const [systemPrompt, setSystemPrompt] = useState("");
   const [webSearch, setWebSearch] = useState(false);
+  const [autoRouting, setAutoRouting] = useState(false);
 
   // Conversation
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -282,7 +289,15 @@ export function ApinexPage() {
     if (!text || streaming) return;
 
     setInput("");
-    setMessages((prev) => [...prev, { id: nextId(), role: "user", content: text }]);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: nextId(),
+        role: "user",
+        content: text,
+        complexity: autoRouting ? scoreQueryComplexity(text) : undefined,
+      },
+    ]);
 
     // 1) Recherche web optionnelle
     let sources: SourceItem[] | undefined;
@@ -463,6 +478,7 @@ export function ApinexPage() {
     input,
     streaming,
     webSearch,
+    autoRouting,
     messages,
     model,
     temperature,
@@ -665,7 +681,7 @@ export function ApinexPage() {
                 className="resize-none"
               />
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <Switch checked={webSearch} onCheckedChange={setWebSearch} id="websearch" />
                   <Label htmlFor="websearch" className="cursor-pointer flex items-center gap-1">
                     <Globe className="h-3.5 w-3.5" />
@@ -674,6 +690,21 @@ export function ApinexPage() {
                   <Badge variant="outline" className="text-[10px]">
                     ≈600 tokens / appel
                   </Badge>
+                  <span className="inline-flex items-center gap-1">
+                    <Switch checked={autoRouting} onCheckedChange={setAutoRouting} id="autorouting" />
+                    <Label htmlFor="autorouting" className="cursor-pointer flex items-center gap-1">
+                      Routage par complexité
+                    </Label>
+                  </span>
+                  {autoRouting && input.trim().length > 3 && (() => {
+                    const a = scoreQueryComplexity(input);
+                    const meta = COMPLEXITY_TIER_META[a.tier];
+                    return (
+                      <Badge variant="secondary" className={`text-[10px] ${meta.badgeClass}`} title={meta.description}>
+                        {meta.label} · score {a.score}/9
+                      </Badge>
+                    );
+                  })()}
                 </div>
                 {streaming ? (
                   <Button variant="destructive" size="sm" onClick={stopStreaming}>
@@ -838,7 +869,18 @@ function ChatBubble({ msg }: { msg: ChatMsg }) {
             </div>
           </div>
         ) : isUser ? (
-          <p className="whitespace-pre-wrap">{msg.content}</p>
+          <div className="space-y-1.5">
+            <p className="whitespace-pre-wrap">{msg.content}</p>
+            {msg.complexity && (
+              <Badge
+                variant="secondary"
+                className={`text-[10px] bg-primary-foreground/15 text-primary-foreground border-0`}
+                title={msg.complexity.rationale}
+              >
+                {COMPLEXITY_TIER_META[msg.complexity.tier].label} · score {msg.complexity.score}/9
+              </Badge>
+            )}
+          </div>
         ) : (
           <div className="space-y-2 break-words [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-2 [&_code]:text-xs">
             {msg.content ? (

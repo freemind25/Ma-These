@@ -15,6 +15,7 @@ import {
   Timer,
   X,
   Pencil,
+  Sigma,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import type { StatsAssumptionReport } from "@/lib/stats/assumptions";
 
 // ═══════════════════════════════════════════════════════════
 // Types
@@ -343,6 +345,9 @@ export function ExperimentationsPage() {
           </div>
         </div>
       )}
+
+      {/* 2-e : Vérification des hypothèses statistiques */}
+      <StatisticalAssumptionsCard />
 
       {/* Dialog création */}
       <CreateExperimentDialog
@@ -1090,5 +1095,416 @@ function RunDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// 2-e : Vérification des hypothèses statistiques
+// ═══════════════════════════════════════════════════════════
+
+/** Formate une statistique descriptive ; « — » si indisponible. */
+function fmtStat(v: number | null | undefined, digits = 2): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  return v.toFixed(digits);
+}
+
+/** Formate une p-value ; « < 0.001 » pour les très petites valeurs. */
+function fmtPValueUi(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
+  if (v < 0.001) return "< 0.001";
+  return v.toFixed(3);
+}
+
+const NUMERIC_TOKEN_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+
+/**
+ * Convertit le texte multi-lignes « Label: 12.4, 13.1, … » en
+ * groupes de valeurs. Parse strict côté client : toute ligne
+ * invalide lève une erreur en français (aucune requête envoyée).
+ */
+function parseStatsAssumptionsInput(
+  text: string
+): { label: string; values: number[] }[] {
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) {
+    throw new Error(
+      "Au moins 2 groupes sont requis — une ligne par groupe, au format « Label: 12.4, 13.1, 11.9, … »."
+    );
+  }
+  if (lines.length > 8) {
+    throw new Error(
+      "Au maximum 8 groupes peuvent être comparés (une ligne par groupe)."
+    );
+  }
+  return lines.map((line, idx) => {
+    const sepIdx = line.indexOf(":");
+    if (sepIdx <= 0) {
+      throw new Error(
+        `Ligne ${idx + 1} invalide : format attendu « Label: 12.4, 13.1, 11.9, … » (séparateur « : » manquant).`
+      );
+    }
+    const label = line.slice(0, sepIdx).trim();
+    if (!label) {
+      throw new Error(`Ligne ${idx + 1} : le libellé du groupe est vide.`);
+    }
+    if (label.length > 60) {
+      throw new Error(
+        `Ligne ${idx + 1} : le libellé du groupe dépasse 60 caractères.`
+      );
+    }
+    const valuesPart = line.slice(sepIdx + 1).trim();
+    if (!valuesPart) {
+      throw new Error(
+        `Ligne ${idx + 1} (« ${label} ») : aucune valeur détectée — au moins 3 nombres séparés par des virgules.`
+      );
+    }
+    const tokens = valuesPart
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tokens.length < 3) {
+      throw new Error(
+        `Ligne ${idx + 1} (« ${label} ») : au moins 3 valeurs sont requises (reçu : ${tokens.length}).`
+      );
+    }
+    const values = tokens.map((t) => {
+      if (!NUMERIC_TOKEN_RE.test(t)) {
+        throw new Error(
+          `Ligne ${idx + 1} (« ${label} ») : valeur invalide « ${t} » — nombres décimaux attendus (ex. 12.4).`
+        );
+      }
+      return Number(t);
+    });
+    return { label, values };
+  });
+}
+
+/** Badge de normalité : conforme (émeraude) / violée (rose) / prudence (ambre). */
+function NormalityBadge({
+  adP,
+  n,
+  violated,
+}: {
+  adP: number | null;
+  n: number;
+  violated: boolean;
+}) {
+  // p AD indisponible : n < 8 (ou variance nulle) → prudence
+  if (adP === null || !Number.isFinite(adP)) {
+    return (
+      <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[10px]">
+        {n < 8 ? "n<8 — prudence" : "prudence"}
+      </Badge>
+    );
+  }
+  return violated ? (
+    <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 text-[10px]">
+      Violée
+    </Badge>
+  ) : (
+    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10px]">
+      Conforme
+    </Badge>
+  );
+}
+
+const SEVERITY_META: Record<string, { label: string; cls: string }> = {
+  ok: {
+    label: "Hypothèses satisfaites",
+    cls: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  },
+  mild: {
+    label: "Violation légère",
+    cls: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  },
+  strong: {
+    label: "Violation marquée",
+    cls: "bg-rose-500/15 text-rose-700 dark:text-rose-400",
+  },
+};
+
+/**
+ * Carte autonome « Vérification des hypothèses statistiques » :
+ * saisie des groupes, appel POST /api/stats-assumptions et
+ * restitution (normalité par groupe, homogénéité des variances,
+ * décision d'arbre avec étapes de bonnes pratiques).
+ */
+function StatisticalAssumptionsCard() {
+  const [rawInput, setRawInput] = useState("");
+  const [alpha, setAlpha] = useState("0.05");
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [report, setReport] = useState<StatsAssumptionReport | null>(null);
+
+  const analyze = useCallback(async () => {
+    setParseError(null);
+    setApiError(null);
+    setReport(null);
+    // Analyse locale stricte : en cas de ligne invalide, aucun fetch
+    let groups: { label: string; values: number[] }[];
+    try {
+      groups = parseStatsAssumptionsInput(rawInput);
+    } catch (error) {
+      setParseError(
+        error instanceof Error ? error.message : "Format d'entrée invalide."
+      );
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/stats-assumptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groups, alpha: Number(alpha) }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) {
+        setApiError(data?.error || `Analyse impossible (HTTP ${res.status})`);
+        return;
+      }
+      setReport(data.data as StatsAssumptionReport);
+    } catch {
+      setApiError("Serveur indisponible — réessayez plus tard.");
+    } finally {
+      setLoading(false);
+    }
+  }, [rawInput, alpha]);
+
+  const severityMeta = report
+    ? SEVERITY_META[report.decision.severity] ?? SEVERITY_META.ok
+    : null;
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg">
+          Vérification des hypothèses statistiques
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Testez la normalité (Anderson-Darling, D'Agostino K²) et
+          l'homogénéité des variances (Levene) avant de choisir un test
+          paramétrique.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Saisie des groupes */}
+        <div className="space-y-1.5">
+          <Label>
+            Groupes (une ligne par groupe — format : Label: 12.4, 13.1, 11.9, …)
+          </Label>
+          <Textarea
+            value={rawInput}
+            onChange={(e) => setRawInput(e.target.value)}
+            rows={6}
+            placeholder={
+              "Témoin: 12.4, 13.1, 11.9, 12.8, 13.4, 12.2, 11.7, 12.9\nTraitement A: 14.2, 15.1, 13.8, 14.9, 15.6, 14.4, 15.0, 14.8\nTraitement B: 16.1, 17.3, 15.9, 16.8, 17.0, 16.4, 16.9, 17.1"
+            }
+            className="resize-y font-mono text-xs"
+          />
+        </div>
+
+        {/* Seuil alpha + action */}
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+          <div className="space-y-1.5">
+            <Label>Seuil alpha</Label>
+            <Select value={alpha} onValueChange={setAlpha}>
+              <SelectTrigger className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0.01">0.01</SelectItem>
+                <SelectItem value="0.05">0.05</SelectItem>
+                <SelectItem value="0.10">0.10</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={analyze} disabled={loading || !rawInput.trim()}>
+            {loading ? (
+              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+            ) : (
+              <Sigma className="h-4 w-4 mr-1" />
+            )}
+            Analyser
+          </Button>
+        </div>
+
+        {/* Erreur de format local (pas de requête envoyée) */}
+        {parseError && (
+          <div className="flex items-start gap-2 rounded-lg bg-rose-500/10 px-3 py-2">
+            <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 text-[10px] shrink-0">
+              Format invalide
+            </Badge>
+            <p className="text-xs text-rose-700 dark:text-rose-400 leading-relaxed">
+              {parseError}
+            </p>
+          </div>
+        )}
+
+        {/* Erreur serveur / validation */}
+        {apiError && (
+          <div className="flex items-start gap-2 rounded-lg bg-rose-500/10 px-3 py-2">
+            <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 text-[10px] shrink-0">
+              Erreur
+            </Badge>
+            <p className="text-xs text-rose-700 dark:text-rose-400 leading-relaxed">
+              {apiError}
+            </p>
+          </div>
+        )}
+
+        {/* Résultats */}
+        {report && (
+          <div className="space-y-4">
+            {/* Normalité par groupe */}
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                    <th className="px-3 py-2 font-medium">Groupe</th>
+                    <th className="px-3 py-2 font-medium text-right">n</th>
+                    <th className="px-3 py-2 font-medium text-right">Moyenne</th>
+                    <th className="px-3 py-2 font-medium text-right">Écart-type</th>
+                    <th className="px-3 py-2 font-medium text-right">Médiane</th>
+                    <th className="px-3 py-2 font-medium text-right">AD p</th>
+                    <th className="px-3 py-2 font-medium text-right">K² p</th>
+                    <th className="px-3 py-2 font-medium">Normalité</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.groups.map((g) => (
+                    <tr key={g.label} className="border-b last:border-b-0">
+                      <td className="px-3 py-2 font-medium">{g.label}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{g.n}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {fmtStat(g.mean)}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {fmtStat(g.sd)}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {fmtStat(g.median)}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {fmtPValueUi(g.normality.andersonDarling.pValue)}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">
+                        {fmtPValueUi(g.normality.dagostinoK2.pValue)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <NormalityBadge
+                          adP={g.normality.andersonDarling.pValue}
+                          n={g.n}
+                          violated={g.normality.violated}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Notes méthodologiques (moteur utilisé, prudence n<8…) */}
+            <div className="space-y-1">
+              {report.groups.map((g) => (
+                <p
+                  key={`${g.label}-note`}
+                  className="text-[11px] italic text-muted-foreground leading-relaxed"
+                >
+                  {g.label} : {g.normality.engineNote}
+                </p>
+              ))}
+            </div>
+
+            {/* Homogénéité des variances */}
+            <div className="rounded-lg border p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Homogénéité des variances — Levene (centre = médiane)
+                </p>
+                {report.homogeneity.violated ? (
+                  <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 text-[10px]">
+                    Violée
+                  </Badge>
+                ) : (
+                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10px]">
+                    Conforme
+                  </Badge>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+                <div>
+                  <p className="text-[10px] text-muted-foreground uppercase">
+                    F
+                  </p>
+                  <p className="font-medium tabular-nums">
+                    {fmtStat(report.homogeneity.F, 3)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground uppercase">
+                    Ddl
+                  </p>
+                  <p className="font-medium tabular-nums">
+                    {report.homogeneity.df1} / {report.homogeneity.df2}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground uppercase">
+                    p-value
+                  </p>
+                  <p className="font-medium tabular-nums">
+                    {fmtPValueUi(report.homogeneity.pValue)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-muted-foreground uppercase">
+                    Centre
+                  </p>
+                  <p className="font-medium">
+                    {report.homogeneity.center === "median"
+                      ? "médiane"
+                      : "moyenne"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Décision de l'arbre */}
+            <div className="rounded-lg border p-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Décision — test recommandé
+                </p>
+                {severityMeta && (
+                  <Badge className={`text-[10px] ${severityMeta.cls}`}>
+                    {severityMeta.label}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-base md:text-lg font-semibold leading-snug">
+                {report.decision.choice}
+              </p>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {report.decision.rationale}
+              </p>
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Bonnes pratiques
+                </p>
+                <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground leading-relaxed">
+                  {report.decision.steps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
