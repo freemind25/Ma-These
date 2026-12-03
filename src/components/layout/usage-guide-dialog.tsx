@@ -897,13 +897,21 @@ const GUIDE_CATEGORIES: GuideCategory[] = [
           "pubmed",
           "scopus",
           "web of science",
+          "unpaywall",
+          "zenodo",
+          "doaj",
+          "oatd",
+          "theses",
+          "libre acces",
         ],
         content: (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground leading-relaxed">
               Les <strong>Bases de données académiques</strong> regroupent les liens
               directs vers les principales plateformes de recherche : HAL, Google
-              Scholar, PubMed, Scopus, Web of Science, etc.
+              Scholar, PubMed, Scopus, Web of Science, dépôts ouverts (Zenodo,
+              OpenAIRE, DOAJ), thèses (OATD, EThOS) et assistants d'accès libre
+              (Unpaywall), etc.
             </p>
           </div>
         ),

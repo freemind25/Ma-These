@@ -70,6 +70,96 @@ const DATABASES: Database[] = [
     accessType: "Open Access",
     country: "International",
   },
+  {
+    name: "CORE",
+    url: "https://core.ac.uk",
+    description:
+      "Agrégateur mondial du libre accès : moissonne des milliers de dépôts institutionnels et de revues ouvertes pour une recherche plein texte unifiée, avec API ouverte pour la recherche.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "Royaume-Uni",
+  },
+  {
+    name: "DOAJ",
+    url: "https://doaj.org",
+    description:
+      "Directory of Open Access Journals : annuaire international de référence indexant plus de 20 000 revues scientifiques en libre accès, contrôlées selon des critères de qualité éditoriale.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "International",
+  },
+  {
+    name: "OpenAIRE",
+    url: "https://www.openaire.eu",
+    description:
+      "Infrastructure européenne du libre accès : Explore fédère plus de 100 millions de documents issus des dépôts institutionnels, archives et financeurs européens (Horizon Europe, ERC).",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "Union européenne",
+  },
+  {
+    name: "OSF Preprints",
+    url: "https://osf.io/preprints",
+    description:
+      "Service de prépublications du Center for Open Science : hébergement gratuit avec DOI et agrégation des dépôts affiliés (PsyArXiv, SocArXiv, AgriRxiv...).",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "États-Unis",
+  },
+  {
+    name: "Zenodo",
+    url: "https://zenodo.org",
+    description:
+      "Dépôt multidisciplinaire du CERN : prépublications, jeux de données, logiciels, rapports et matériel doctoral avec DOI pérenne, hébergement gratuit (jusqu'à 50 Go par projet).",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "Suisse",
+  },
+  {
+    name: "BioRxiv",
+    url: "https://www.biorxiv.org",
+    description:
+      "Dépôt de prépublications en biologie et sciences de la vie, consultables gratuitement avant évaluation par les pairs ; vérifier la version finale publiée avant citation.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "États-Unis",
+  },
+  {
+    name: "PsyArXiv",
+    url: "https://osf.io/preprints/psyarxiv",
+    description:
+      "Dépôt de prépublications en psychologie et sciences cognitives, opéré par le Center for Open Science sur l'infrastructure OSF avec DOI.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "États-Unis",
+  },
+  {
+    name: "Redalyc",
+    url: "https://www.redalyc.org",
+    description:
+      "Réseau de revues scientifiques en accès ouvert d'Amérique latine, des Caraïbes, d'Espagne et du Portugal : forte couverture en sciences sociales, textes intégraux en PDF.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "Mexique",
+  },
+  {
+    name: "SciELO",
+    url: "https://scielo.org",
+    description:
+      "Bibliothèque scientifique électronique en libre accès : des milliers de revues évaluées par les pairs provenant d'Amérique latine, d'Ibérie et d'Afrique, avec métadonnées et export de références.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "Brésil",
+  },
+  {
+    name: "Digital Commons Network",
+    url: "https://network.bepress.com",
+    description:
+      "Réseau d'agrégation de bepress (Elsevier) : textes intégraux en libre accès issus des dépôts institutionnels Digital Commons — revues, thèses, working papers et actes.",
+    category: "Archives ouvertes",
+    accessType: "Open Access",
+    country: "États-Unis",
+  },
 
   // Moteurs de recherche
   {
@@ -108,6 +198,62 @@ const DATABASES: Database[] = [
     accessType: "Gratuit",
     country: "Royaume-Uni",
   },
+  {
+    name: "ScienceOpen",
+    url: "https://www.scienceopen.com",
+    description:
+      "Plateforme de découverte et de contextage de la recherche : millions d'articles en recherche gratuite avec évaluation ouverte, annotations et collections d'experts.",
+    category: "Moteurs de recherche",
+    accessType: "Gratuit",
+    country: "Allemagne",
+  },
+  {
+    name: "WorldWideScience",
+    url: "https://worldwidescience.org",
+    description:
+      "Portail mondial fédérant les bases scientifiques nationales et internationales de plus de 100 pays, avec traduction automatique des requêtes et des résultats.",
+    category: "Moteurs de recherche",
+    accessType: "Gratuit",
+    country: "International",
+  },
+  {
+    name: "Citationsy Archives",
+    url: "https://citationsy.com/archives",
+    description:
+      "Archive de recherche de Citationsy : articles, livres et rapports avec détection automatique des versions en libre accès, intégrée au gestionnaire de références.",
+    category: "Moteurs de recherche",
+    accessType: "Gratuit",
+    country: "International",
+  },
+  {
+    name: "Internet Archive Scholar",
+    url: "https://scholar.archive.org",
+    description:
+      "Section académique de l'Internet Archive : recherche plein texte dans des centaines de millions d'articles préservés, y compris les versions disparues du web ouvert.",
+    category: "Moteurs de recherche",
+    accessType: "Gratuit",
+    country: "États-Unis",
+  },
+
+  // Réseaux académiques
+  {
+    name: "ResearchGate",
+    url: "https://www.researchgate.net",
+    description:
+      "Réseau social académique : des millions de chercheurs y partagent directement leurs publications ; bouton « Demander le texte intégral » pour solliciter l'auteur.",
+    category: "Réseaux académiques",
+    accessType: "Gratuit",
+    country: "Allemagne",
+  },
+  {
+    name: "Academia.edu",
+    url: "https://www.academia.edu",
+    description:
+      "Plateforme de partage académique : articles, chapitres et communications déposés par les chercheurs eux-mêmes, avec suivi de citations et suggestions. Fonctions avancées payantes.",
+    category: "Réseaux académiques",
+    accessType: "Gratuit",
+    country: "États-Unis",
+  },
 
   // Assistants IA de recherche
   {
@@ -140,10 +286,19 @@ const DATABASES: Database[] = [
     country: "Allemagne",
   },
   {
+    name: "SpringerOpen",
+    url: "https://www.springeropen.com",
+    description:
+      "Branche 100 % libre accès du groupe Springer Nature (revues BMC incluses) : tous les articles publiés sont entièrement téléchargeables dès la parution.",
+    category: "Éditeurs & Bases",
+    accessType: "Open Access",
+    country: "Allemagne",
+  },
+  {
     name: "Wiley",
     url: "https://onlinelibrary.wiley.com",
     description:
-      "Éditeur scientifique proposant des revues, livres et bases de données en sciences et sciences humaines.",
+      "Éditeur scientifique proposant des revues, livres et bases de données en sciences et sciences humaines. Une partie des contenus (Wiley Open Access) est en libre accès complet.",
     category: "Éditeurs & Bases",
     accessType: "Abonnement",
     country: "États-Unis",
@@ -184,6 +339,51 @@ const DATABASES: Database[] = [
     accessType: "Abonnement",
     country: "États-Unis",
   },
+  {
+    name: "PLOS",
+    url: "https://plos.org",
+    description:
+      "Éditeur pionnier du libre accès (PLOS ONE, PLOS Biology, PLOS Medicine...) : l'intégralité des contenus publiés est téléchargeable gratuitement dès la parution.",
+    category: "Éditeurs & Bases",
+    accessType: "Open Access",
+    country: "États-Unis",
+  },
+  {
+    name: "Hindawi Open Access",
+    url: "https://www.hindawi.com",
+    description:
+      "Éditeur du libre accès en sciences, technologie et médecine devenu filiale de Wiley (2021) ; ses revues OA sont progressivement intégrées à Wiley Online Library — vérifier la disponibilité des titres.",
+    category: "Éditeurs & Bases",
+    accessType: "Open Access",
+    country: "Royaume-Uni",
+  },
+  {
+    name: "MDPI Open Access",
+    url: "https://www.mdpi.com",
+    description:
+      "Éditeur de plus de 400 revues en libre accès complet (Sustainability, Foods, IJERPH...) ; la ligne éditoriale varie selon les revues : vérifier la réputation de chaque titre.",
+    category: "Éditeurs & Bases",
+    accessType: "Open Access",
+    country: "Suisse",
+  },
+  {
+    name: "Cambridge Open Engage",
+    url: "https://www.cambridge.org/engage",
+    description:
+      "Plateforme libre accès de Cambridge University Press : prépublications, actes de congrès et contenus associés, avec dépôt gratuit pour les chercheurs.",
+    category: "Éditeurs & Bases",
+    accessType: "Open Access",
+    country: "Royaume-Uni",
+  },
+  {
+    name: "Nature Communications",
+    url: "https://www.nature.com/ncomms",
+    description:
+      "Revue pluridisciplinaire du groupe Nature entièrement en libre accès : tous les articles publiés en sciences naturelles, physiques et biomédicales sont téléchargeables gratuitement.",
+    category: "Éditeurs & Bases",
+    accessType: "Open Access",
+    country: "Royaume-Uni",
+  },
 
   // Bibliothèques numériques
   {
@@ -208,7 +408,7 @@ const DATABASES: Database[] = [
     name: "JSTOR",
     url: "https://www.jstor.org",
     description:
-      "Bibliothèque numérique interdisciplinaire offrant l'accès à des milliers de revues académiques et de livres.",
+      "Bibliothèque numérique interdisciplinaire offrant l'accès à des milliers de revues académiques et de livres. Avec un compte personnel gratuit : lecture en ligne de 100 articles par mois ; une partie des contenus est en libre accès.",
     category: "Bibliothèques numériques",
     accessType: "Abonnement",
     country: "États-Unis",
@@ -230,6 +430,82 @@ const DATABASES: Database[] = [
     category: "Bibliothèques numériques",
     accessType: "Gratuit",
     country: "États-Unis",
+  },
+  {
+    name: "DeepDyve",
+    url: "https://www.deepdyve.com",
+    description:
+      "Service de lecture d'articles payants à la carte ou par abonnement (freemium avec essai gratuit) : accès temporaire à des millions d'articles, utile en dépannage ponctuel.",
+    category: "Bibliothèques numériques",
+    accessType: "Abonnement",
+    country: "États-Unis",
+  },
+  {
+    name: "Research4Life",
+    url: "https://www.research4life.org",
+    description:
+      "Programme public-privé offrant un accès gratuit ou à faible coût à plus de 100 000 revues et livres (collections Hinari, AGORA, OARE...) aux institutions des pays à revenu faible ou intermédiaire, après inscription.",
+    category: "Bibliothèques numériques",
+    accessType: "Gratuit",
+    country: "International",
+  },
+
+  // Thèses & dissertations
+  {
+    name: "EThOS",
+    url: "https://ethos.bl.uk",
+    description:
+      "Portail national des thèses doctorales du Royaume-Uni tenu par la British Library (plus de 500 000 références). Service suspendu depuis l'attaque informatique d'octobre 2023 : vérifier la reprise avant utilisation.",
+    category: "Thèses & dissertations",
+    accessType: "Gratuit",
+    country: "Royaume-Uni",
+  },
+  {
+    name: "EBSCO Open Dissertations",
+    url: "https://www.ebsco.com/products/ebsco-open-dissertations",
+    description:
+      "Base gratuite d'EBSCO fusionnant American Doctoral Dissertations et les thèses et mémoires en libre accès d'institutions partenaires, avec liens vers les textes intégraux.",
+    category: "Thèses & dissertations",
+    accessType: "Gratuit",
+    country: "États-Unis",
+  },
+  {
+    name: "OATD",
+    url: "https://oatd.org",
+    description:
+      "Open Access Theses and Dissertations : moteur dédié indexant plusieurs millions de thèses et mémoires en libre accès provenant de plus de 1 100 établissements.",
+    category: "Thèses & dissertations",
+    accessType: "Gratuit",
+    country: "International",
+  },
+
+  // Accès libre & dépannage
+  {
+    name: "Unpaywall",
+    url: "https://unpaywall.org",
+    description:
+      "Extension de navigateur légale d'OurResearch : signale automatiquement, sur la page de tout article à DOI, une version en libre accès repérée dans les dépôts et archives ouvertes. À privilégier systématiquement.",
+    category: "Accès libre & dépannage",
+    accessType: "Gratuit",
+    country: "États-Unis",
+  },
+  {
+    name: "Sci-Hub",
+    url: "https://sci-hub.se",
+    description:
+      "Bibliothèque d'ombre donnant accès à des millions d'articles sous copyright : statut juridique contesté dans de nombreuses juridictions. Privilégier les voies légales : Unpaywall, dépôts ouverts, demande à l'auteur, prêt entre bibliothèques.",
+    category: "Accès libre & dépannage",
+    accessType: "Gratuit",
+    country: "International",
+  },
+  {
+    name: "PaperPanda",
+    url: "https://paperpanda.app",
+    description:
+      "Extension de navigateur cherchant automatiquement un PDF gratuit : sources ouvertes d'abord, puis bibliothèques d'ombre (juridiquement contestées). Préférer Unpaywall et les dépôts institutionnels.",
+    category: "Accès libre & dépannage",
+    accessType: "Gratuit",
+    country: "International",
   },
 
   // Outils spécialisés
@@ -287,14 +563,26 @@ const DATABASES: Database[] = [
     accessType: "Abonnement",
     country: "Royaume-Uni",
   },
+  {
+    name: "PhilPapers",
+    url: "https://philpapers.org",
+    description:
+      "Index et bibliothèque en ligne de référence en philosophie : bibliographie structurée et surveillée, annuaire d'auteurs et accès aux textes libres déposés par eux.",
+    category: "Outils spécialisés",
+    accessType: "Gratuit",
+    country: "International",
+  },
 ];
 
 const CATEGORIES = [
   "Archives ouvertes",
   "Moteurs de recherche",
   "Assistants IA de recherche",
+  "Réseaux académiques",
   "Éditeurs & Bases",
   "Bibliothèques numériques",
+  "Thèses & dissertations",
+  "Accès libre & dépannage",
   "Outils spécialisés",
 ];
 

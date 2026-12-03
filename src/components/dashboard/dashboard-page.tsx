@@ -324,7 +324,7 @@ export function DashboardPage() {
             />
             <ModuleCard
               title="Bases de données"
-              description="28 ressources académiques : HAL, Google Scholar, ResearchCollab, Persée..."
+              description="59 ressources académiques : HAL, Google Scholar, Zenodo, Unpaywall, OATD..."
               status="Prêt"
               onClick={() => setCurrentView("academic-db")}
             />
