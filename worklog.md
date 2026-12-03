@@ -4435,3 +4435,17 @@ Work Log:
 
 Stage Summary:
 - 40 sites de l'image couverts sans redondance : 31 ajoutés dans 9 catégories (dont 3 nouvelles : Réseaux académiques, Thèses & dissertations, Accès libre & dépannage), 7 écartés comme doublons exacts, 2 traités par enrichissement (JSTOR, Wiley) — module passé de 28 à 59 bases, dashboard et guide intégré synchronisés, Sci-Hub/PaperPanda porteurs d'un avertissement juridique avec priorité aux voies légales. Suites 1 706/1 706 + lint 0 + tsc prod 0 ; recette navigateur desktop/mobile PASS ; release 1.10.27 (bump 4 fichiers + tag annoté v1.10.27) consignée dans l'entrée suivante.
+
+---
+Task ID: ARTICLE-SOURCES-20261203-AM-RELEASE
+Agent: orchestrateur
+
+Task: Suite directe de ARTICLE-SOURCES-20261203-AM — ordre du propriétaire « à la fin de ceci, faites le bump de version + nouveau tag pour marquer cette release » : bump 1.10.26 → 1.10.27 sur les quatre fichiers de version, tag annoté v1.10.27 au nouveau tip, push fast-forward de la lignée (feature AM + release).
+
+Work Log:
+- BUMP 4 FICHIERS : package.json l.3, src/lib/version.ts APP_VERSION, src-tauri/tauri.conf.json l.4, src-tauri/Cargo.toml l.3 → 1.10.27 (aucune autre modification).
+- CONVENTION TAGS RESPECTÉE : tag protégé v1.10.26 (posé sur dbffad5 au bump précédent) intouché ; tag annoté v1.10.27 créé sur le tip post-release ; message du tag récapitulant le contenu de la release.
+- SUITE RAPIDE : lint 0/0 re-vérifié après bump (seuls fichiers touchés = métadonnées version).
+
+Stage Summary:
+- Release 1.10.27 marquée : bump des 4 fichiers de version, commit chore(release) dédié, tag annoté v1.10.27 posé et poussé, lignée import-thesisframe-2026-11-26 en fast-forward (owner main 3e3acb6d intouché).
