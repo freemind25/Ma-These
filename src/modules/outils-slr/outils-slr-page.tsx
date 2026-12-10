@@ -20,6 +20,8 @@ import {
   Search,
   X,
   Compass,
+  BookMarked,
+  FileText,
 } from "lucide-react";
 import {
   Card,
@@ -64,6 +66,9 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { useAiConfig } from "@/hooks/use-ai-config";
 import { FieldAnalysisPanel } from "./field-analysis-panel";
+import { SearchStrategyTab } from "./search-strategy-tab";
+import { EquatorTab } from "./equator-tab";
+import { ProtocolTemplateTab } from "./protocol-template-tab";
 
 /* ═══════════════════════════════════════════════════
    Types
@@ -498,7 +503,7 @@ export function OutilsSlrPage() {
 
       {/* ─── Main Tabs ─── */}
       <Tabs defaultValue="prisma" className="flex flex-col gap-6">
-        <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full h-auto">
+        <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 w-full h-auto">
           <TabsTrigger value="prisma" className="text-xs py-2">
             <GitBranch className="h-3.5 w-3.5 mr-1.5" />
             PRISMA
@@ -526,6 +531,18 @@ export function OutilsSlrPage() {
           <TabsTrigger value="field" className="text-xs py-2">
             <Compass className="h-3.5 w-3.5 mr-1.5" />
             Champ réel
+          </TabsTrigger>
+          <TabsTrigger value="search" className="text-xs py-2">
+            <Search className="h-3.5 w-3.5 mr-1.5" />
+            Recherche
+          </TabsTrigger>
+          <TabsTrigger value="equator" className="text-xs py-2">
+            <BookMarked className="h-3.5 w-3.5 mr-1.5" />
+            EQUATOR
+          </TabsTrigger>
+          <TabsTrigger value="protocol-template" className="text-xs py-2">
+            <FileText className="h-3.5 w-3.5 mr-1.5" />
+            Gabarit protocole
           </TabsTrigger>
         </TabsList>
 
@@ -1569,6 +1586,27 @@ export function OutilsSlrPage() {
            ═══════════════════════════════════════ */}
         <TabsContent value="field" className="flex flex-col gap-6">
           <FieldAnalysisPanel />
+        </TabsContent>
+
+        {/* ═══════════════════════════════════════
+           Tab 8 — Recherche : chaînes par base + journal d'audit (C2)
+           ═══════════════════════════════════════ */}
+        <TabsContent value="search" className="flex flex-col gap-6">
+          <SearchStrategyTab />
+        </TabsContent>
+
+        {/* ═══════════════════════════════════════
+           Tab 9 — Registre EQUATOR + sélection par design (C1)
+           ═══════════════════════════════════════ */}
+        <TabsContent value="equator" className="flex flex-col gap-6">
+          <EquatorTab />
+        </TabsContent>
+
+        {/* ═══════════════════════════════════════
+           Tab 10 — Gabarit de protocole de revue (C5)
+           ═══════════════════════════════════════ */}
+        <TabsContent value="protocol-template" className="flex flex-col gap-6">
+          <ProtocolTemplateTab />
         </TabsContent>
       </Tabs>
     </div>
