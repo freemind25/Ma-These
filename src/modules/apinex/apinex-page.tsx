@@ -25,6 +25,10 @@ import {
   Loader2,
   CheckCircle2,
   XCircle,
+  FolderOpen,
+  FileText,
+  Download,
+  Save,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -58,6 +62,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from "react-markdown";
+import { safeFilename } from "@/lib/artifacts/safe-name";
 
 // ═══════════════════════════════════════════════════════════
 // Types
@@ -109,6 +114,24 @@ interface AgentMeta {
   note?: string;
 }
 
+// Artefact (compte-rendu) déposé sur l'étagère par un run de l'agent
+interface AgentArtifactMeta {
+  id: string;
+  title: string;
+  kind: string;
+  charCount: number;
+}
+
+// Métadonnée d'artefact de l'étagère (liste SANS contenu)
+interface ArtifactMetaItem {
+  id: string;
+  title: string;
+  kind: string;
+  charCount: number;
+  source: string;
+  createdAt: string;
+}
+
 interface ChatMsg {
   id: string;
   role: "user" | "assistant";
@@ -122,6 +145,8 @@ interface ChatMsg {
   complexity?: ComplexityAssessment;
   agentTools?: AgentToolCard[];
   agentMeta?: AgentMeta;
+  // Compte-rendu déposé sur l'étagère à la fin de ce run agent
+  agentArtifact?: AgentArtifactMeta;
 }
 
 // Fait de mémoire long terme (tel que renvoyé par /api/memory)
@@ -372,6 +397,246 @@ export function ApinexPage() {
       setMemoryForgettingAll(false);
     }
   }, [confirmForgetAll, memoryForgettingAll, refreshMemory]);
+
+  // ── Étagère d'artefacts (candidat P4) : documents déposés par l'agent
+  //    (comptes-rendus déterministes) et notes manuelles — export .md,
+  //    suppression explicite, plafond 100 avec éviction côté serveur ──
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const [artifacts, setArtifacts] = useState<ArtifactMetaItem[]>([]);
+  const [shelfLoading, setShelfLoading] = useState(false);
+  const [artifactTitleInput, setArtifactTitleInput] = useState("");
+  const [artifactContentInput, setArtifactContentInput] = useState("");
+  const [artifactAdding, setArtifactAdding] = useState(false);
+  const [artifactPendingId, setArtifactPendingId] = useState<string | null>(null);
+  const [confirmDeleteAllArtifacts, setConfirmDeleteAllArtifacts] = useState(false);
+  const [previewArtifactId, setPreviewArtifactId] = useState<string | null>(null);
+  const [artifactPreviews, setArtifactPreviews] = useState<Record<string, string>>({});
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [artifactDownloadingId, setArtifactDownloadingId] = useState<string | null>(null);
+  const confirmArtifactsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Chargement des métadonnées (échec silencieux : l'étagère est optionnelle).
+  const refreshShelf = useCallback(async () => {
+    setShelfLoading(true);
+    try {
+      const res = await fetch("/api/apinex/artifacts");
+      const data = await res.json().catch(() => null);
+      if (data && Array.isArray(data.artifacts)) {
+        setArtifacts(data.artifacts as ArtifactMetaItem[]);
+      }
+    } catch {
+      // Service indisponible : le panneau reste inchangé.
+    } finally {
+      setShelfLoading(false);
+    }
+  }, []);
+
+  // Chargement au montage.
+  useEffect(() => {
+    refreshShelf();
+  }, [refreshShelf]);
+
+  // Nettoyage du minuteur de confirmation « tout supprimer ».
+  useEffect(() => {
+    return () => {
+      if (confirmArtifactsTimerRef.current) clearTimeout(confirmArtifactsTimerRef.current);
+    };
+  }, []);
+
+  // Enregistrement manuel d'une note (contenu requis, titre dérivé si absent).
+  const addManualArtifact = useCallback(async () => {
+    const content = artifactContentInput.trim();
+    if (!content || artifactAdding) return;
+    setArtifactAdding(true);
+    try {
+      const res = await fetch("/api/apinex/artifacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: artifactTitleInput.trim() || undefined,
+          content,
+          kind: "note",
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) {
+        toast({
+          title: "Étagère d'artefacts",
+          description: data?.error || "Impossible d'enregistrer l'artefact",
+          variant: "destructive",
+        });
+        return;
+      }
+      setArtifactTitleInput("");
+      setArtifactContentInput("");
+      toast({
+        title: "Étagère d'artefacts",
+        description: "Artefact déposé sur l'étagère.",
+      });
+      refreshShelf();
+    } catch {
+      toast({
+        title: "Étagère d'artefacts",
+        description: "Service étagère injoignable",
+        variant: "destructive",
+      });
+    } finally {
+      setArtifactAdding(false);
+    }
+  }, [artifactTitleInput, artifactContentInput, artifactAdding, refreshShelf, toast]);
+
+  // Suppression explicite d'un artefact.
+  const deleteOneArtifact = useCallback(
+    async (id: string) => {
+      if (artifactPendingId) return;
+      setArtifactPendingId(id);
+      try {
+        await fetch(`/api/apinex/artifacts?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+        setArtifactPreviews((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        if (previewArtifactId === id) setPreviewArtifactId(null);
+        refreshShelf();
+      } catch {
+        // Silencieux : l'étagère est un confort, pas une opération critique.
+      } finally {
+        setArtifactPendingId(null);
+      }
+    },
+    [artifactPendingId, previewArtifactId, refreshShelf]
+  );
+
+  // « Tout supprimer » : confirmation par double clic (réarmée après 5 s).
+  const onDeleteAllArtifactsClick = useCallback(async () => {
+    if (!confirmDeleteAllArtifacts) {
+      if (confirmArtifactsTimerRef.current) clearTimeout(confirmArtifactsTimerRef.current);
+      setConfirmDeleteAllArtifacts(true);
+      confirmArtifactsTimerRef.current = setTimeout(
+        () => setConfirmDeleteAllArtifacts(false),
+        5000
+      );
+      return;
+    }
+    if (confirmArtifactsTimerRef.current) clearTimeout(confirmArtifactsTimerRef.current);
+    setConfirmDeleteAllArtifacts(false);
+    try {
+      await fetch("/api/apinex/artifacts", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      setArtifactPreviews({});
+      setPreviewArtifactId(null);
+      refreshShelf();
+    } catch {
+      // Silencieux.
+    }
+  }, [confirmDeleteAllArtifacts, refreshShelf]);
+
+  // Aperçu d'un artefact (contenu chargé à la demande, mis en cache).
+  const toggleArtifactPreview = useCallback(
+    async (id: string) => {
+      if (previewArtifactId === id) {
+        setPreviewArtifactId(null);
+        return;
+      }
+      setPreviewArtifactId(id);
+      if (artifactPreviews[id]) return; // déjà en cache
+      setPreviewLoadingId(id);
+      try {
+        const res = await fetch(`/api/apinex/artifacts?id=${encodeURIComponent(id)}`);
+        const data = await res.json().catch(() => null);
+        const content = data?.artifact?.content;
+        if (typeof content === "string") {
+          setArtifactPreviews((prev) => ({ ...prev, [id]: content }));
+        }
+      } catch {
+        // Silencieux : l'aperçu restera vide.
+      } finally {
+        setPreviewLoadingId(null);
+      }
+    },
+    [previewArtifactId, artifactPreviews]
+  );
+
+  // Téléchargement .md (nom de fichier garanti sûr par safeFilename).
+  const downloadArtifact = useCallback(
+    async (id: string, title: string) => {
+      if (artifactDownloadingId) return;
+      setArtifactDownloadingId(id);
+      try {
+        const res = await fetch(`/api/apinex/artifacts?id=${encodeURIComponent(id)}`);
+        const data = await res.json().catch(() => null);
+        const content = data?.artifact?.content;
+        if (typeof content !== "string" || content.length === 0) {
+          toast({
+            title: "Étagère d'artefacts",
+            description: "Impossible de récupérer le contenu de l'artefact",
+            variant: "destructive",
+          });
+          return;
+        }
+        const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = safeFilename(title, "md");
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {
+        toast({
+          title: "Étagère d'artefacts",
+          description: "Téléchargement impossible",
+          variant: "destructive",
+        });
+      } finally {
+        setArtifactDownloadingId(null);
+      }
+    },
+    [artifactDownloadingId, toast]
+  );
+
+  // Enregistrement d'un message assistant comme artefact « note ».
+  const saveMessageAsArtifact = useCallback(
+    async (msg: ChatMsg) => {
+      const content = msg.content.trim();
+      if (!content) return;
+      try {
+        const res = await fetch("/api/apinex/artifacts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content, kind: "note" }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || data.error) {
+          toast({
+            title: "Étagère d'artefacts",
+            description: data?.error || "Impossible d'enregistrer l'artefact",
+            variant: "destructive",
+          });
+          return;
+        }
+        toast({
+          title: "Étagère d'artefacts",
+          description: "Message enregistré comme artefact « note ».",
+        });
+        refreshShelf();
+      } catch {
+        toast({
+          title: "Étagère d'artefacts",
+          description: "Service étagère injoignable",
+          variant: "destructive",
+        });
+      }
+    },
+    [refreshShelf, toast]
+  );
 
   // Auto-scroll
   useEffect(() => {
@@ -744,6 +1009,7 @@ export function ApinexPage() {
       let agentIterations = 0;
       let agentToolsUsedCount = 0;
       let agentNote: string | undefined;
+      let agentArtifact: AgentArtifactMeta | null = null;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -807,6 +1073,18 @@ export function ApinexPage() {
                     : undefined,
                 error: typeof json.error === "string" ? json.error : undefined,
               });
+            } else if (type === "artifact") {
+              // Compte-rendu déposé sur l'étagère par le serveur (fin de run)
+              const artifactId = typeof json.id === "string" ? json.id : "";
+              if (artifactId) {
+                agentArtifact = {
+                  id: artifactId,
+                  title:
+                    typeof json.title === "string" ? json.title : "Compte-rendu d'agent",
+                  kind: typeof json.kind === "string" ? json.kind : "compte-rendu",
+                  charCount: typeof json.charCount === "number" ? json.charCount : 0,
+                };
+              }
             } else if (type === "done") {
               agentIterations =
                 typeof json.iterations === "number" ? json.iterations : 0;
@@ -856,15 +1134,18 @@ export function ApinexPage() {
                         note: agentNote,
                       }
                     : m.agentMeta,
+                ...(agentArtifact ? { agentArtifact } : {}),
               }
             : m
         )
       );
       // La mémoire long terme est alimentée en arrière-plan par le serveur :
       // rafraîchissement différé du panneau (2,5 s, non bloquant), comme en
-      // mode chat.
+      // mode chat. L'étagère est rafraîchie en parallèle : le compte-rendu
+      // a été déposé par le serveur à la fin du run.
       window.setTimeout(() => {
         void refreshMemory();
+        void refreshShelf();
       }, 2500);
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
@@ -879,7 +1160,7 @@ export function ApinexPage() {
       setStreaming(false);
       abortRef.current = null;
     }
-  }, [input, streaming, messages, temperature, refreshMemory, toast]);
+  }, [input, streaming, messages, temperature, refreshMemory, refreshShelf, toast]);
 
   // ── Dispatch envoi : mode agent ou chat classique (chemin inchangé) ──
   const handleSend = useCallback(() => {
@@ -1052,7 +1333,14 @@ export function ApinexPage() {
                   </p>
                 </div>
               ) : (
-                messages.map((m) => <ChatBubble key={m.id} msg={m} />)
+                messages.map((m) => (
+                  <ChatBubble
+                    key={m.id}
+                    msg={m}
+                    onSaveArtifact={(msg) => void saveMessageAsArtifact(msg)}
+                    onDownloadArtifact={(id, title) => void downloadArtifact(id, title)}
+                  />
+                ))
               )}
               {searching && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
@@ -1407,6 +1695,203 @@ export function ApinexPage() {
               </CollapsibleContent>
             </Collapsible>
           </Card>
+
+          {/* Étagère d'artefacts (candidat P4) : comptes-rendus d'agent + notes manuelles */}
+          <Card>
+            <Collapsible open={shelfOpen} onOpenChange={setShelfOpen}>
+              <CardHeader className="pb-3">
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    aria-expanded={shelfOpen}
+                    className="flex w-full cursor-pointer items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <CardTitle className="flex flex-1 items-center gap-2 text-base">
+                      <FolderOpen className="h-4 w-4" />
+                      Étagère d'artefacts
+                      <Badge
+                        variant="secondary"
+                        aria-label={`${artifacts.length} artefacts`}
+                      >
+                        {artifacts.length}
+                      </Badge>
+                      <ChevronDown
+                        className={`ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                          shelfOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </CardTitle>
+                  </button>
+                </CollapsibleTrigger>
+              </CardHeader>
+              <CollapsibleContent>
+                <CardContent className="space-y-3 pt-0">
+                  <p className="text-xs text-muted-foreground">
+                    Documents déposés par l'agent (compte-rendu déterministe de chaque recherche à
+                    outils) et notes manuelles. Téléchargeables en .md ; plafond de 100 artefacts —
+                    au-delà, les plus anciens sont retirés.
+                  </p>
+
+                  {/* Barre d'actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 max-md:h-11"
+                      onClick={() => refreshShelf()}
+                      disabled={shelfLoading}
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 mr-1 ${shelfLoading ? "animate-spin" : ""}`}
+                      />
+                      Rafraîchir
+                    </Button>
+                    {artifacts.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={`h-9 max-md:h-11 ${
+                          confirmDeleteAllArtifacts
+                            ? "text-destructive hover:text-destructive"
+                            : "text-muted-foreground"
+                        }`}
+                        onClick={() => void onDeleteAllArtifactsClick()}
+                        aria-label={
+                          confirmDeleteAllArtifacts
+                            ? "Confirmer la suppression de tous les artefacts"
+                            : "Tout supprimer (confirmation requise)"
+                        }
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        {confirmDeleteAllArtifacts ? "Confirmer la suppression ?" : "Tout supprimer"}
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Saisie d'une note manuelle */}
+                  <div className="space-y-2">
+                    <Input
+                      value={artifactTitleInput}
+                      onChange={(e) => setArtifactTitleInput(e.target.value)}
+                      maxLength={120}
+                      placeholder="Titre (optionnel — dérivé du contenu si vide)"
+                      aria-label="Titre du nouvel artefact"
+                      className="text-sm min-h-11 md:min-h-9"
+                    />
+                    <Textarea
+                      value={artifactContentInput}
+                      onChange={(e) => setArtifactContentInput(e.target.value)}
+                      rows={3}
+                      placeholder="Contenu de la note (bibliographie, observation, idée…)"
+                      aria-label="Contenu du nouvel artefact"
+                      className="text-sm resize-none"
+                    />
+                    <Button
+                      size="sm"
+                      className="h-9 max-md:h-11"
+                      onClick={() => void addManualArtifact()}
+                      disabled={artifactAdding || !artifactContentInput.trim()}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Ajouter à l'étagère
+                    </Button>
+                  </div>
+
+                  {/* Liste des artefacts */}
+                  {artifacts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Étagère vide — lancez une recherche en mode agent pour y déposer un
+                      compte-rendu, ou ajoutez une note manuelle.
+                    </p>
+                  ) : (
+                    <div
+                      role="list"
+                      aria-label="Artefacts déposés"
+                      className="max-h-72 overflow-y-auto rounded-lg border bg-muted/20 p-2 space-y-2 scrollbar-thin"
+                    >
+                      {artifacts.map((artifact) => (
+                        <div
+                          key={artifact.id}
+                          role="listitem"
+                          className="rounded-md border bg-background p-2 space-y-2"
+                        >
+                          <div className="flex items-start gap-2 min-w-0">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium leading-snug break-words">
+                                {artifact.title}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground mt-0.5">
+                                {artifact.kind} · {artifact.charCount.toLocaleString("fr-FR")} car. ·{" "}
+                                {new Date(artifact.createdAt).toLocaleString("fr-FR")}
+                              </p>
+                            </div>
+                            <Badge
+                              variant={artifact.source === "agent" ? "secondary" : "outline"}
+                              className="h-4 px-1 text-[10px] shrink-0 mt-0.5"
+                            >
+                              {artifact.source}
+                            </Badge>
+                          </div>
+                          {previewArtifactId === artifact.id && (
+                            <pre
+                              className="text-[10px] leading-snug font-mono whitespace-pre-wrap break-words max-h-48 overflow-y-auto rounded-md bg-muted/40 border p-2 scrollbar-thin"
+                              aria-live="polite"
+                            >
+                              {previewLoadingId === artifact.id && !artifactPreviews[artifact.id]
+                                ? "chargement de l'aperçu…"
+                                : artifactPreviews[artifact.id] || "aperçu indisponible"}
+                            </pre>
+                          )}
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground max-md:h-11 max-md:w-11"
+                              onClick={() => void toggleArtifactPreview(artifact.id)}
+                              aria-label={
+                                previewArtifactId === artifact.id
+                                  ? "Masquer l'aperçu de l'artefact"
+                                  : "Afficher l'aperçu de l'artefact"
+                              }
+                              title={previewArtifactId === artifact.id ? "Masquer l'aperçu" : "Aperçu"}
+                            >
+                              <ChevronDown
+                                className={`h-4 w-4 transition-transform ${
+                                  previewArtifactId === artifact.id ? "rotate-180" : ""
+                                }`}
+                              />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground max-md:h-11 max-md:w-11"
+                              onClick={() => void downloadArtifact(artifact.id, artifact.title)}
+                              disabled={artifactDownloadingId === artifact.id}
+                              aria-label="Télécharger l'artefact (.md)"
+                              title="Télécharger (.md)"
+                            >
+                              <Download className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-11"
+                              onClick={() => void deleteOneArtifact(artifact.id)}
+                              disabled={artifactPendingId === artifact.id}
+                              aria-label="Supprimer cet artefact"
+                              title="Supprimer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
+          </Card>
         </div>
       </div>
     </div>
@@ -1417,7 +1902,15 @@ export function ApinexPage() {
 // Bulle de message
 // ═══════════════════════════════════════════════════════════
 
-function ChatBubble({ msg }: { msg: ChatMsg }) {
+function ChatBubble({
+  msg,
+  onSaveArtifact,
+  onDownloadArtifact,
+}: {
+  msg: ChatMsg;
+  onSaveArtifact?: (msg: ChatMsg) => void;
+  onDownloadArtifact?: (id: string, title: string) => void;
+}) {
   const isUser = msg.role === "user";
   return (
     <div className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}>
@@ -1547,6 +2040,42 @@ function ChatBubble({ msg }: { msg: ChatMsg }) {
           </div>
         )}
 
+        {/* Artefact déposé sur l'étagère par ce run (carte) */}
+        {msg.agentArtifact && onDownloadArtifact && (
+          <Card className="border-muted bg-muted/40">
+            <CardContent className="p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-medium min-w-0">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate" title={msg.agentArtifact.title}>
+                  {msg.agentArtifact.title}
+                </span>
+                <Badge variant="outline" className="h-4 px-1 text-[10px] shrink-0">
+                  {msg.agentArtifact.kind}
+                </Badge>
+                <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                  {msg.agentArtifact.charCount.toLocaleString("fr-FR")} car.
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                Compte-rendu déposé sur l'étagère d'artefacts (panneau de droite).
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 max-md:h-10 text-xs"
+                onClick={() => {
+                  if (msg.agentArtifact) {
+                    onDownloadArtifact(msg.agentArtifact.id, msg.agentArtifact.title);
+                  }
+                }}
+              >
+                <Download className="h-3.5 w-3.5 mr-1" />
+                Télécharger (.md)
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Sources web */}
         {msg.sources && msg.sources.length > 0 && (
           <div className="rounded-lg bg-muted/60 p-2 space-y-1">
@@ -1584,6 +2113,27 @@ function ChatBubble({ msg }: { msg: ChatMsg }) {
             {typeof msg.latencyMs === "number" && <span>{(msg.latencyMs / 1000).toFixed(1)} s</span>}
           </div>
         )}
+
+        {/* Enregistrer ce message comme artefact (étagère, messages achevés) */}
+        {!isUser &&
+          !msg.error &&
+          msg.content &&
+          typeof msg.latencyMs === "number" &&
+          onSaveArtifact && (
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 max-md:h-9 px-2 text-[10px] text-muted-foreground hover:text-foreground"
+                onClick={() => onSaveArtifact(msg)}
+                aria-label="Enregistrer ce message comme artefact"
+                title="Enregistrer comme artefact"
+              >
+                <Save className="h-3 w-3 mr-1" />
+                Enregistrer comme artefact
+              </Button>
+            </div>
+          )}
       </div>
       {isUser && (
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary">

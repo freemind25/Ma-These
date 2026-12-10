@@ -20,6 +20,12 @@
 // Mémoire long terme : bloc mémoire injecté dans le prompt système ;
 // après done, extraction en ARRIÈRE-PLAN non bloquant (jamais attendue,
 // jamais bloquante).
+//
+// Étagère d'artefacts (candidat P4) : à done, si au moins un outil a été
+// appelé et que la réponse finale est exploitable, un compte-rendu
+// DÉTERMINISTE (markdown, sans LLM) est déposé sur l'étagère
+// (model AgentArtifact) et signalé à l'UI via un événement SSE
+// « artifact ». Défensif : l'étagère ne fait JAMAIS échouer le run.
 // ═══════════════════════════════════════════════════════════════
 
 import { NextRequest, NextResponse } from "next/server";
@@ -35,6 +41,7 @@ import {
   getActiveMemoryFacts,
   extractAndPersistFromTurns,
 } from "@/lib/ai/memory";
+import { saveAgentCompteRenduIfWorthy } from "@/lib/artifacts/shelf";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -316,10 +323,37 @@ export async function POST(req: NextRequest) {
             "Un bloc avec des arguments vides {} est REFUSÉ. Ne répète JAMAIS un appel identique qui a échoué.",
           ].join("\n");
 
-        // done : événement final + extraction mémoire en ARRIÈRE-PLAN non bloquant
-        const emitDone = (note?: string) => {
+        // done : compte-rendu sur l'étagère (si mérité) + événement final
+        // + extraction mémoire en ARRIÈRE-PLAN non bloquant
+        const emitDone = async (note?: string) => {
           if (doneEmitted) return;
           doneEmitted = true;
+
+          // Étagère d'artefacts : compte-rendu DÉTERMINISTE du run
+          // (conditions : ≥ 1 appel d'outil + réponse exploitable).
+          // Défensif : un échec d'étagère n'affecte jamais le run.
+          try {
+            const saved = await saveAgentCompteRenduIfWorthy({
+              prompt,
+              assistantTexts,
+              toolsUsed,
+              iterations,
+              bilan,
+            });
+            if (saved) {
+              sendEvent({
+                type: "artifact",
+                id: saved.id,
+                title: saved.title,
+                kind: saved.kind,
+                charCount: saved.charCount,
+              });
+            }
+          } catch {
+            // Étagère indisponible : le compte-rendu n'est simplement pas
+            // déposé — le run reste intact.
+          }
+
           sendEvent({
             type: "done",
             iterations,
@@ -347,7 +381,7 @@ export async function POST(req: NextRequest) {
           // Budget horloge : vérifié AVANT chaque jambe (réserve 65 s).
           const elapsed = Date.now() - startedAt;
           if (elapsed + RESERVE_MS > BUDGET_MS) {
-            emitDone(
+            await emitDone(
               `Budget horloge épuisé (${Math.round(elapsed / 1000)} s écoulées) — arrêt avant la jambe ${i}${toolsUsed.length > 0 ? ", appuyez-vous sur les résultats d'outils déjà affichés" : ""}`
             );
             return;
@@ -377,8 +411,28 @@ export async function POST(req: NextRequest) {
 
           if (!call) {
             // Réponse directe et complète : fin normale de la boucle.
-            emitDone();
-            return;
+            if (legText) {
+              await emitDone();
+              return;
+            }
+            // Dégénérescence : complétion VIDE sans appel d'outil. Un run
+            // qui a obtenu des résultats d'outils ne doit JAMAIS se
+            // terminer en silence — contre-instruction puis poursuite ;
+            // deux vides consécutifs → bilan final immédiat.
+            degenerateStreak += 1;
+            lastFailedCallKey = "";
+            if (degenerateStreak >= 2) break; // → bilan final immédiat
+            messages.push({
+              role: "user",
+              content: [
+                "Ta dernière complétion était VIDE. Réponds MAINTENANT directement et complètement à la demande du doctorant,",
+                toolsUsed.length > 0
+                  ? "en t'appuyant sur les RÉSULTAT OUTIL déjà reçus (cite les références réelles obtenues)."
+                  : "sans outil si nécessaire.",
+                "N'écris RIEN d'autre : pas de bloc tool, uniquement ta réponse.",
+              ].join(" "),
+            });
+            continue;
           }
 
           // ── Exécution de l'outil (bornée, jamais de throw) ──
@@ -457,7 +511,7 @@ export async function POST(req: NextRequest) {
         // ── BILAN FINAL : borne d'itérations atteinte après un appel d'outil ──
         const elapsedAfterLoop = Date.now() - startedAt;
         if (elapsedAfterLoop + RESERVE_MS > BUDGET_MS) {
-          emitDone(
+          await emitDone(
             `Borne d'itérations (${MAX_ITERATIONS}) atteinte après un appel d'outil, budget horloge insuffisant pour le bilan final — appuyez-vous sur les résultats d'outils affichés`
           );
           return;
@@ -475,11 +529,11 @@ export async function POST(req: NextRequest) {
           if (bilanText) {
             sendEvent({ type: "text", content: bilanText });
             assistantTexts.push(bilanText);
-            emitDone(
+            await emitDone(
               `Borne d'itérations (${MAX_ITERATIONS}) atteinte : bilan final rédigé sans nouvel appel d'outil`
             );
           } else {
-            emitDone(
+            await emitDone(
               `Borne d'itérations (${MAX_ITERATIONS}) atteinte : bilan final vide, appuyez-vous sur les résultats d'outils affichés`
             );
           }

@@ -805,3 +805,13 @@ model MemoryFact {
   createdAt   DateTime  @default(now())
   forgottenAt DateTime? // oubli doux (jamais de suppression physique)
 }
+
+model AgentArtifact {
+  id        String   @id @default(cuid())
+  title     String
+  kind      String   @default("note") // compte-rendu | note | bibliographie
+  content   String
+  charCount Int      @default(0)
+  source    String   @default("manuel") // agent | manuel
+  createdAt DateTime @default(now())
+}
