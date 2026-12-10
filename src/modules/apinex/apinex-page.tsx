@@ -18,6 +18,9 @@ import {
   Bot,
   User,
   Search,
+  Brain,
+  Plus,
+  ChevronDown,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,6 +36,12 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   COMPLEXITY_TIER_META,
   scoreQueryComplexity,
@@ -88,6 +97,16 @@ interface ChatMsg {
   sources?: SourceItem[];
   error?: string;
   complexity?: ComplexityAssessment;
+}
+
+// Fait de mémoire long terme (tel que renvoyé par /api/memory)
+interface MemoryFactItem {
+  id: string;
+  content: string;
+  scope: string;
+  source: string;
+  createdAt: string;
+  forgottenAt: string | null;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -199,6 +218,132 @@ export function ApinexPage() {
     loadModels();
     loadBalance();
   }, [loadModels, loadBalance]);
+
+  // ── Mémoire long terme du doctorant (jamais bloquant) ──
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memoryFacts, setMemoryFacts] = useState<MemoryFactItem[]>([]);
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [memoryFactInput, setMemoryFactInput] = useState("");
+  const [memoryAdding, setMemoryAdding] = useState(false);
+  const [memoryPendingId, setMemoryPendingId] = useState<string | null>(null);
+  const [memoryForgettingAll, setMemoryForgettingAll] = useState(false);
+  const [confirmForgetAll, setConfirmForgetAll] = useState(false);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Chargement des faits actifs (échec silencieux : la mémoire est optionnelle).
+  const refreshMemory = useCallback(async () => {
+    setMemoryLoading(true);
+    try {
+      const res = await fetch("/api/memory");
+      const data = await res.json().catch(() => null);
+      if (data && Array.isArray(data.facts)) {
+        setMemoryFacts(data.facts as MemoryFactItem[]);
+      }
+    } catch {
+      // Service mémoire indisponible : le panneau reste inchangé.
+    } finally {
+      setMemoryLoading(false);
+    }
+  }, []);
+
+  // Chargement au montage.
+  useEffect(() => {
+    refreshMemory();
+  }, [refreshMemory]);
+
+  // Nettoyage du minuteur de confirmation « tout oublier ».
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    };
+  }, []);
+
+  // Ajout d'un fait manuel (300 caractères max, dédupliqué côté serveur).
+  const addManualFact = useCallback(async () => {
+    const content = memoryFactInput.trim();
+    if (!content || memoryAdding) return;
+    setMemoryAdding(true);
+    try {
+      const res = await fetch("/api/memory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) {
+        toast({
+          title: "Mémoire du doctorant",
+          description: data?.error || "Impossible d'enregistrer le fait",
+          variant: "destructive",
+        });
+        return;
+      }
+      setMemoryFactInput("");
+      if (data.duplicate) {
+        toast({
+          title: "Mémoire du doctorant",
+          description: "Ce fait existe déjà dans la mémoire — contenu conservé.",
+        });
+      } else {
+        toast({
+          title: "Mémoire du doctorant",
+          description: "Fait enregistré : il sera respecté dans les prochains échanges IA.",
+        });
+      }
+      refreshMemory();
+    } catch {
+      toast({
+        title: "Mémoire du doctorant",
+        description: "Service mémoire injoignable",
+        variant: "destructive",
+      });
+    } finally {
+      setMemoryAdding(false);
+    }
+  }, [memoryFactInput, memoryAdding, refreshMemory, toast]);
+
+  // Oubli doux d'un seul fait.
+  const forgetOneFact = useCallback(
+    async (id: string) => {
+      if (memoryPendingId) return;
+      setMemoryPendingId(id);
+      try {
+        await fetch(`/api/memory?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+        refreshMemory();
+      } catch {
+        // Silencieux : l'oubli est un confort, pas une opération critique.
+      } finally {
+        setMemoryPendingId(null);
+      }
+    },
+    [memoryPendingId, refreshMemory]
+  );
+
+  // « Tout oublier » : confirmation par double clic (réarmée après 5 s).
+  const onForgetAllClick = useCallback(async () => {
+    if (!confirmForgetAll) {
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+      setConfirmForgetAll(true);
+      confirmTimerRef.current = setTimeout(() => setConfirmForgetAll(false), 5000);
+      return;
+    }
+    if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    setConfirmForgetAll(false);
+    if (memoryForgettingAll) return;
+    setMemoryForgettingAll(true);
+    try {
+      await fetch("/api/memory", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      refreshMemory();
+    } catch {
+      // Silencieux.
+    } finally {
+      setMemoryForgettingAll(false);
+    }
+  }, [confirmForgetAll, memoryForgettingAll, refreshMemory]);
 
   // Auto-scroll
   useEffect(() => {
@@ -462,6 +607,11 @@ export function ApinexPage() {
       );
       // Le solde peut avoir évolué (modèles payants)
       loadBalance();
+      // La mémoire long terme est alimentée en arrière-plan par le serveur :
+      // rafraîchissement différé du panneau (2,5 s, non bloquant).
+      window.setTimeout(() => {
+        void refreshMemory();
+      }, 2500);
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
       if (!aborted) {
@@ -486,6 +636,7 @@ export function ApinexPage() {
     systemPrompt,
     runWebSearch,
     loadBalance,
+    refreshMemory,
     toast,
   ]);
 
@@ -833,6 +984,153 @@ export function ApinexPage() {
                 className="resize-none text-sm"
               />
             </CardContent>
+          </Card>
+
+          {/* Mémoire long terme du doctorant */}
+          <Card>
+            <Collapsible open={memoryOpen} onOpenChange={setMemoryOpen}>
+              <CardHeader className="pb-3">
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    aria-expanded={memoryOpen}
+                    className="flex w-full cursor-pointer items-center rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    <CardTitle className="flex flex-1 items-center gap-2 text-base">
+                      <Brain className="h-4 w-4" />
+                      Mémoire du doctorant
+                      <Badge
+                        variant="secondary"
+                        aria-label={`${memoryFacts.length} faits actifs`}
+                      >
+                        {memoryFacts.length}
+                      </Badge>
+                      <ChevronDown
+                        className={`ml-auto h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                          memoryOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </CardTitle>
+                  </button>
+                </CollapsibleTrigger>
+              </CardHeader>
+              <CollapsibleContent>
+                <CardContent className="space-y-3 pt-0">
+                  <p className="text-xs text-muted-foreground">
+                    Faits durables extraits des échanges IA et injectés dans les prochains
+                    prompts. L'oubli est doux : rien n'est supprimé physiquement.
+                  </p>
+
+                  {/* Barre d'actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 max-md:h-11"
+                      onClick={() => refreshMemory()}
+                      disabled={memoryLoading}
+                    >
+                      <RefreshCw
+                        className={`h-4 w-4 mr-1 ${memoryLoading ? "animate-spin" : ""}`}
+                      />
+                      Rafraîchir
+                    </Button>
+                    {memoryFacts.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={`h-9 max-md:h-11 ${
+                          confirmForgetAll
+                            ? "text-destructive hover:text-destructive"
+                            : "text-muted-foreground"
+                        }`}
+                        onClick={() => void onForgetAllClick()}
+                        disabled={memoryForgettingAll}
+                        aria-label={
+                          confirmForgetAll
+                            ? "Confirmer l'oubli de tous les faits"
+                            : "Tout oublier (confirmation requise)"
+                        }
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        {confirmForgetAll ? "Confirmer l'oubli ?" : "Tout oublier"}
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Saisie d'un fait manuel */}
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={memoryFactInput}
+                      onChange={(e) => setMemoryFactInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void addManualFact();
+                        }
+                      }}
+                      maxLength={300}
+                      placeholder="Ajouter un fait durable (sujet, méthode, préférence…)"
+                      aria-label="Nouveau fait à mémoriser"
+                      className="text-sm min-h-11 md:min-h-9"
+                    />
+                    <Button
+                      size="sm"
+                      className="h-9 shrink-0 max-md:h-11"
+                      onClick={() => void addManualFact()}
+                      disabled={memoryAdding || !memoryFactInput.trim()}
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Ajouter
+                    </Button>
+                  </div>
+
+                  {/* Liste des faits actifs */}
+                  {memoryFacts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Aucun souvenir persisté pour l'instant.
+                    </p>
+                  ) : (
+                    <div
+                      role="list"
+                      aria-label="Faits mémorisés"
+                      className="max-h-48 overflow-y-auto rounded-lg border bg-muted/20 p-2 space-y-1 scrollbar-thin"
+                    >
+                      {memoryFacts.map((fact) => (
+                        <div
+                          key={fact.id}
+                          role="listitem"
+                          className="flex items-start gap-2 rounded-md px-2 py-1 hover:bg-muted/40"
+                        >
+                          <p className="flex-1 text-sm leading-snug break-words">
+                            {fact.content}
+                          </p>
+                          {fact.source === "manuel" && (
+                            <Badge
+                              variant="outline"
+                              className="mt-0.5 h-4 px-1 text-[10px] shrink-0"
+                            >
+                              manuel
+                            </Badge>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-11"
+                            onClick={() => void forgetOneFact(fact.id)}
+                            disabled={memoryPendingId === fact.id}
+                            aria-label="Oublier ce fait"
+                            title="Oublier ce fait"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
           </Card>
         </div>
       </div>

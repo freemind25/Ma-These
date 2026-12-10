@@ -5,6 +5,7 @@ import { getLevelCalibration } from "@/lib/ai/prompt-builder";
 import { detectRelevantFiches, getFichesContentForPrompt } from "@/data/corpus-publication";
 import { z } from "zod/v4";
 import { resolveAiConfig } from "@/lib/ai/resolve-ai-config";
+import { getActiveMemoryFacts, buildMemoryBlock } from "@/lib/ai/memory";
 
 // ═══════════════════════════════════════
 // POST /api/directeur-chat — Chat with AI thesis director
@@ -123,6 +124,19 @@ export async function POST(request: NextRequest) {
         role: "system" as const,
         content: `INFORMATIONS SUR LA THÈSE DU DOCTORANT :\n${validated.thesisContext}`,
       });
+    }
+
+    // Mémoire long terme du doctorant (jamais bloquant) : si des faits sont
+    // actifs, un message système dédié est inséré après le contexte de thèse,
+    // avant l'historique de conversation. Tout échec mémoire reste silencieux
+    // — aucun fait → messages strictement identiques à l'avant.
+    try {
+      const memoryBlock = buildMemoryBlock(await getActiveMemoryFacts());
+      if (memoryBlock) {
+        aiMessages.push({ role: "system", content: memoryBlock });
+      }
+    } catch {
+      // Échec mémoire ignoré : enrichissement optionnel.
     }
 
     // Add conversation history

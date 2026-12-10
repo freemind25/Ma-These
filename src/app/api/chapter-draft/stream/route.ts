@@ -15,6 +15,7 @@ import {
   type KnowledgeStamp,
 } from "@/lib/ai/knowledge-stamp";
 import { KNOWLEDGE_CORE_VERSION } from "@/lib/ai/knowledge-core";
+import { getActiveMemoryFacts, buildMemoryBlock } from "@/lib/ai/memory";
 
 // ═══════════════════════════════════════
 // POST /api/chapter-draft/stream — Générateur de brouillon de chapitre (SSE)
@@ -357,11 +358,25 @@ export async function POST(request: NextRequest) {
 
     const messages: AiMessage[] = [
       { role: "system", content: buildSystemPrompt(thesisContext, bibliography, bookSkillsSection) },
-      {
-        role: "user",
-        content: `Rédige le brouillon complet du chapitre « ${chapter.title} » (chapitre ${chapter.number} sur ${thesis.chapters.length}). Longueur cible : environ ${validated.targetWords} mots.`,
-      },
     ];
+
+    // Mémoire long terme du doctorant (jamais bloquant) : un message système
+    // dédié est inséré entre le prompt principal et la demande user. Tout
+    // échec mémoire reste silencieux — aucun fait → prompt strictement
+    // identique à l'avant.
+    try {
+      const memoryBlock = buildMemoryBlock(await getActiveMemoryFacts());
+      if (memoryBlock) {
+        messages.push({ role: "system", content: memoryBlock });
+      }
+    } catch {
+      // Échec mémoire ignoré : enrichissement optionnel.
+    }
+
+    messages.push({
+      role: "user",
+      content: `Rédige le brouillon complet du chapitre « ${chapter.title} » (chapitre ${chapter.number} sur ${thesis.chapters.length}). Longueur cible : environ ${validated.targetWords} mots.`,
+    });
 
     const providerConfig = resolveAiConfig(request, validated._aiConfig);
 

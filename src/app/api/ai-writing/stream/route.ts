@@ -9,6 +9,7 @@ import { getActiveLegalRefs } from "@/lib/ai/legal-refs-server";
 import { buildLegalRefsSection } from "@/lib/ai/legal-refs";
 import { buildKnowledgeStamp } from "@/lib/ai/knowledge-stamp";
 import { KNOWLEDGE_CORE_VERSION } from "@/lib/ai/knowledge-core";
+import { getActiveMemoryFacts, buildMemoryBlock } from "@/lib/ai/memory";
 import { z } from "zod/v4";
 import { resolveAiConfig } from "@/lib/ai/resolve-ai-config";
 
@@ -98,6 +99,19 @@ export async function POST(request: NextRequest) {
         role: "system",
         content: `CONTEXTE ADDITIONNEL DE LA THÈSE :\n${validated.context}`,
       });
+    }
+
+    // Mémoire long terme du doctorant (jamais bloquant) : si des faits sont
+    // actifs, un message système dédié est inséré juste avant le prompt user.
+    // Tout échec mémoire reste silencieux — le flux fonctionne alors
+    // EXACTEMENT comme avant (aucun fait → aucun ajout au prompt).
+    try {
+      const memoryBlock = buildMemoryBlock(await getActiveMemoryFacts());
+      if (memoryBlock) {
+        messages.push({ role: "system", content: memoryBlock });
+      }
+    } catch {
+      // Échec mémoire ignoré : enrichissement optionnel.
     }
 
     messages.push({

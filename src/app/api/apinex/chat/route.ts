@@ -4,6 +4,12 @@ import {
   getApinexApiKey,
   extractApinexError,
 } from "@/lib/apinex/apinex-client";
+import {
+  buildMemoryBlock,
+  getActiveMemoryFacts,
+  extractAndPersistFromTurns,
+  MAX_TURNS_FOR_EXTRACTION,
+} from "@/lib/ai/memory";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -75,6 +81,27 @@ export async function POST(req: NextRequest) {
   if (body.stream === true) {
     upstreamBody.stream_options = { include_usage: true };
   }
+
+  // ── Mémoire long terme du doctorant (jamais bloquant) ──
+  // Le bloc mémoire (faits durables persistés) est inséré dans les messages
+  // APRÈS le DERNIER message system existant (ou en tête si aucun). Tout
+  // échec mémoire reste silencieux : la requête part alors identique.
+  let upstreamMessages: ChatMessage[] = messages;
+  try {
+    const memoryBlock = buildMemoryBlock(await getActiveMemoryFacts());
+    if (memoryBlock) {
+      const withMemory: ChatMessage[] = [...messages];
+      let insertAt = 0; // en tête si aucun message system
+      for (let i = 0; i < withMemory.length; i++) {
+        if (withMemory[i].role === "system") insertAt = i + 1;
+      }
+      withMemory.splice(insertAt, 0, { role: "system", content: memoryBlock });
+      upstreamMessages = withMemory;
+    }
+  } catch {
+    // Échec mémoire ignoré : enrichissement optionnel.
+  }
+  upstreamBody.messages = upstreamMessages;
 
   // ── Mode non-streaming : comportement direct (inchangé) ──
   if (body.stream !== true) {
@@ -184,11 +211,73 @@ export async function POST(req: NextRequest) {
         }
 
         const reader = upstream.body.getReader();
+        const decoder = new TextDecoder();
+        let sseBuffer = "";
+        let assistantText = ""; // texte assistant accumulé (mémoire long terme)
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          if (value) safeEnqueue(value);
+          if (value) {
+            safeEnqueue(value);
+            // Accumulation du texte assistant pour la mémoire long terme :
+            // parse défensif des lignes « data: » (JSON, choices[0].delta.content,
+            // [DONE] et événements error ignorés). JAMAIS bloquant pour le
+            // relais : tout échec de parse est avalé.
+            try {
+              sseBuffer += decoder.decode(value, { stream: true });
+              const lines = sseBuffer.split("\n");
+              sseBuffer = lines.pop() ?? ""; // fragment incomplet conservé
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith("data:")) continue; // commentaires/pings
+                const dataStr = trimmed.slice(5).trim();
+                if (!dataStr || dataStr === "[DONE]") continue;
+                try {
+                  const json = JSON.parse(dataStr) as {
+                    error?: unknown;
+                    choices?: { delta?: { content?: unknown } }[];
+                  };
+                  if (json?.error) continue; // événements d'erreur ignorés
+                  const delta = json?.choices?.[0]?.delta?.content;
+                  if (typeof delta === "string" && delta.length > 0) {
+                    assistantText += delta;
+                  }
+                } catch {
+                  // Fragment non-JSON : ignoré.
+                }
+              }
+            } catch {
+              // Décodage impossible : accumulation interrompue, relais intact.
+            }
+          }
         }
+
+        // ── Mémoire long terme : extraction en ARRIÈRE-PLAN non bloquant ──
+        // Le transcript (tours user/assistant du body + texte assistant
+        // accumulé, 12 derniers tours) est analysé SANS attendre : le flux
+        // se ferme immédiatement.
+        try {
+          const priorTurns = messages
+            .filter(
+              (m): m is { role: "user" | "assistant"; content: string } =>
+                (m.role === "user" || m.role === "assistant") &&
+                typeof m.content === "string" &&
+                m.content.trim().length > 0
+            )
+            .map((m) => ({ role: m.role, content: m.content }));
+          const turns = [...priorTurns];
+          if (assistantText.trim().length > 0) {
+            turns.push({ role: "assistant", content: assistantText });
+          }
+          if (turns.length >= 2) {
+            void extractAndPersistFromTurns(
+              turns.slice(-MAX_TURNS_FOR_EXTRACTION)
+            ).catch(() => {});
+          }
+        } catch {
+          // Silencieux : la mémoire est un enrichissement optionnel.
+        }
+
         finish();
       } catch (err) {
         sendSseError(

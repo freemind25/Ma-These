@@ -789,3 +789,19 @@ model ProvenanceLedger {
   @@index([scope, scopeId])
   @@index([createdAt])
 }
+
+// ═══════════════════════════════════════════════════════════════
+// Mémoire long terme du doctorant (pattern DeerMem) : faits durables
+// extraits des conversations IA ou saisis manuellement, injectés dans
+// les prompts système des flux IA. Oubli « doux » : jamais de
+// suppression physique, on pose uniquement forgottenAt.
+// normKey : clé de déduplication (contenu normalisé, unique).
+model MemoryFact {
+  id          String    @id @default(cuid())
+  content     String
+  normKey     String    @unique
+  scope       String    @default("projet") // user | projet
+  source      String    @default("extraction") // extraction | manuel
+  createdAt   DateTime  @default(now())
+  forgottenAt DateTime? // oubli doux (jamais de suppression physique)
+}
