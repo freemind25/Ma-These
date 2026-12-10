@@ -21,6 +21,10 @@ import {
   Brain,
   Plus,
   ChevronDown,
+  Wrench,
+  Loader2,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -86,6 +90,25 @@ interface SourceItem {
   snippet?: string;
 }
 
+// Carte d'outil de l'agent (rendue dans la bulle assistant)
+interface AgentToolCard {
+  id: string;
+  name: string;
+  label: string;
+  args: string;
+  status: "running" | "ok" | "error";
+  elapsedMs?: number;
+  preview?: string;
+  error?: string;
+}
+
+// Badge final de l'agent (« Agent : N itérations · M appels d'outils »)
+interface AgentMeta {
+  iterations: number;
+  toolsUsedCount: number;
+  note?: string;
+}
+
 interface ChatMsg {
   id: string;
   role: "user" | "assistant";
@@ -97,6 +120,8 @@ interface ChatMsg {
   sources?: SourceItem[];
   error?: string;
   complexity?: ComplexityAssessment;
+  agentTools?: AgentToolCard[];
+  agentMeta?: AgentMeta;
 }
 
 // Fait de mémoire long terme (tel que renvoyé par /api/memory)
@@ -162,6 +187,9 @@ export function ApinexPage() {
   const [systemPrompt, setSystemPrompt] = useState("");
   const [webSearch, setWebSearch] = useState(false);
   const [autoRouting, setAutoRouting] = useState(false);
+  // Mode agent : boucle bornée d'outils académiques (POST /api/apinex/agent).
+  // État simple en useState — OFF = comportement chat strictement inchangé.
+  const [agentMode, setAgentMode] = useState(false);
 
   // Conversation
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -640,6 +668,225 @@ export function ApinexPage() {
     toast,
   ]);
 
+  // ── Envoi en mode agent (POST /api/apinex/agent, flux SSE événementiel) ──
+  const sendAgentMessage = useCallback(async () => {
+    const text = input.trim();
+    if (!text || streaming) return;
+
+    setInput("");
+    setMessages((prev) => [
+      ...prev,
+      { id: nextId(), role: "user", content: text },
+    ]);
+
+    // Historique de conversation (le serveur borne à 12 tours / 4 000 car)
+    const history = messages
+      .filter((m) => !m.error)
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const assistantId = nextId();
+    const startedAt = Date.now();
+    setMessages((prev) => [
+      ...prev,
+      { id: assistantId, role: "assistant", content: "", agentTools: [] },
+    ]);
+    setStreaming(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    // Mise à jour d'une carte outil dans la bulle assistant en cours
+    const patchTool = (toolId: string, patch: Partial<AgentToolCard>) => {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId && m.agentTools
+            ? {
+                ...m,
+                agentTools: m.agentTools.map((t) =>
+                  t.id === toolId ? { ...t, ...patch } : t
+                ),
+              }
+            : m
+        )
+      );
+    };
+
+    try {
+      const res = await fetch("/api/apinex/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: text, history, temperature }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        const errMsg = data?.error?.message || `HTTP ${res.status}`;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, error: errMsg, latencyMs: Date.now() - startedAt }
+              : m
+          )
+        );
+        toast({ title: "Erreur agent", description: errMsg, variant: "destructive" });
+        return;
+      }
+
+      // Parse du flux SSE d'events de l'agent (reader + buffer, « : ping » ignoré)
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error("Flux indisponible");
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let acc = "";
+      let streamError: { message: string } | null = null;
+      let agentIterations = 0;
+      let agentToolsUsedCount = 0;
+      let agentNote: string | undefined;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+        for (const evt of events) {
+          for (const line of evt.split("\n")) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("data:")) continue; // « : ping » et commentaires ignorés
+            const dataStr = trimmed.slice(5).trim();
+            if (!dataStr || dataStr === "[DONE]") continue;
+            let json: Record<string, unknown>;
+            try {
+              json = JSON.parse(dataStr) as Record<string, unknown>;
+            } catch {
+              continue; // fragment non-JSON : ignoré
+            }
+            const type = json.type;
+            if (
+              type === "text" &&
+              typeof json.content === "string" &&
+              json.content.length > 0
+            ) {
+              // Texte d'une jambe : ajouté au message assistant en cours
+              acc = acc ? `${acc}\n\n${json.content}` : json.content;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m))
+              );
+            } else if (type === "tool_start") {
+              const toolId = typeof json.id === "string" ? json.id : nextId();
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        agentTools: [
+                          ...(m.agentTools ?? []),
+                          {
+                            id: toolId,
+                            name: typeof json.name === "string" ? json.name : "",
+                            label: typeof json.label === "string" ? json.label : "Outil",
+                            args: typeof json.args === "string" ? json.args : "{}",
+                            status: "running" as const,
+                          },
+                        ],
+                      }
+                    : m
+                )
+              );
+            } else if (type === "tool_end") {
+              const toolId = typeof json.id === "string" ? json.id : "";
+              patchTool(toolId, {
+                status: json.ok === true ? "ok" : "error",
+                elapsedMs:
+                  typeof json.elapsedMs === "number" ? json.elapsedMs : undefined,
+                preview:
+                  typeof json.preview === "string"
+                    ? json.preview.slice(0, 1500)
+                    : undefined,
+                error: typeof json.error === "string" ? json.error : undefined,
+              });
+            } else if (type === "done") {
+              agentIterations =
+                typeof json.iterations === "number" ? json.iterations : 0;
+              agentToolsUsedCount = Array.isArray(json.toolsUsed)
+                ? json.toolsUsed.length
+                : 0;
+              agentNote = typeof json.note === "string" ? json.note : undefined;
+            } else if (type === "error") {
+              streamError = {
+                message:
+                  typeof json.message === "string" ? json.message : "Erreur de l'agent",
+              };
+            }
+          }
+        }
+      }
+
+      if (streamError) {
+        // Même chemin d'affichage d'erreur que le chat existant
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, error: streamError.message, latencyMs: Date.now() - startedAt }
+              : m
+          )
+        );
+        toast({
+          title: "Erreur agent",
+          description: streamError.message,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantId
+            ? {
+                ...m,
+                content: acc || m.content,
+                latencyMs: Date.now() - startedAt,
+                agentMeta:
+                  agentIterations > 0
+                    ? {
+                        iterations: agentIterations,
+                        toolsUsedCount: agentToolsUsedCount,
+                        note: agentNote,
+                      }
+                    : m.agentMeta,
+              }
+            : m
+        )
+      );
+      // La mémoire long terme est alimentée en arrière-plan par le serveur :
+      // rafraîchissement différé du panneau (2,5 s, non bloquant), comme en
+      // mode chat.
+      window.setTimeout(() => {
+        void refreshMemory();
+      }, 2500);
+    } catch (err) {
+      const aborted = err instanceof Error && err.name === "AbortError";
+      if (!aborted) {
+        const msg = err instanceof Error ? err.message : "Erreur réseau";
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? { ...m, error: msg } : m))
+        );
+        toast({ title: "Erreur agent", description: msg, variant: "destructive" });
+      }
+    } finally {
+      setStreaming(false);
+      abortRef.current = null;
+    }
+  }, [input, streaming, messages, temperature, refreshMemory, toast]);
+
+  // ── Dispatch envoi : mode agent ou chat classique (chemin inchangé) ──
+  const handleSend = useCallback(() => {
+    if (agentMode) void sendAgentMessage();
+    else void sendMessage();
+  }, [agentMode, sendAgentMessage, sendMessage]);
+
   const stopStreaming = useCallback(() => {
     abortRef.current?.abort();
   }, []);
@@ -823,7 +1070,7 @@ export function ApinexPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
-                    sendMessage();
+                    handleSend();
                   }
                 }}
                 placeholder="Votre message… (Entrée pour envoyer, Maj+Entrée pour un saut de ligne)"
@@ -863,7 +1110,7 @@ export function ApinexPage() {
                     Arrêter
                   </Button>
                 ) : (
-                  <Button size="sm" onClick={sendMessage} disabled={!input.trim() || searching}>
+                  <Button size="sm" onClick={handleSend} disabled={!input.trim() || searching}>
                     <Send className="h-4 w-4 mr-1" />
                     Envoyer
                   </Button>
@@ -914,6 +1161,34 @@ export function ApinexPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              )}
+
+              {/* Mode agent : boucle bornée d'outils académiques déterministes */}
+              <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Wrench className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <Label htmlFor="agent-mode" className="text-sm cursor-pointer">
+                      Mode agent
+                    </Label>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Outils académiques : OpenAlex, arXiv, HAL, DOI, champ, thèse
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={agentMode}
+                  onCheckedChange={setAgentMode}
+                  id="agent-mode"
+                  aria-label="Mode agent (boucle bornée d'outils académiques)"
+                />
+              </div>
+              {agentMode && (
+                <p className="text-[11px] text-muted-foreground leading-snug">
+                  Le mode agent utilise le fournisseur IA configuré de l'application (et non le
+                  modèle APInex sélectionné). Boucle bornée : 6 jambes maximum, bilan final
+                  garanti, température clampée à 0-1.
+                </p>
               )}
 
               {selectedModel && (
@@ -1187,6 +1462,86 @@ function ChatBubble({ msg }: { msg: ChatMsg }) {
               <span className="inline-flex items-center gap-1 text-muted-foreground animate-pulse">
                 <Clock3 className="h-3.5 w-3.5" />
                 génération…
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Cartes d'outils de l'agent */}
+        {msg.agentTools && msg.agentTools.length > 0 && (
+          <div className="space-y-2">
+            {msg.agentTools.map((tool) => (
+              <Card key={tool.id} className="border-muted bg-muted/40">
+                <CardContent className="p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-medium min-w-0">
+                    {tool.status === "running" ? (
+                      <Loader2
+                        className="h-3.5 w-3.5 shrink-0 animate-spin text-primary"
+                        aria-hidden="true"
+                      />
+                    ) : tool.status === "ok" ? (
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <XCircle
+                        className="h-3.5 w-3.5 shrink-0 text-destructive"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="truncate">{tool.label}</span>
+                    <code
+                      className="hidden sm:inline max-w-[180px] truncate text-[10px] font-mono text-muted-foreground"
+                      title={tool.args}
+                    >
+                      {tool.args}
+                    </code>
+                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                      {tool.status === "running"
+                        ? "en cours…"
+                        : typeof tool.elapsedMs === "number"
+                          ? `${(tool.elapsedMs / 1000).toFixed(1)} s`
+                          : tool.status === "ok"
+                            ? "terminé"
+                            : "échec"}
+                    </span>
+                  </div>
+                  {tool.status !== "running" && (tool.error || tool.preview) && (
+                    <pre
+                      className={`text-[10px] leading-snug font-mono whitespace-pre-wrap break-words max-h-32 overflow-y-auto rounded-md bg-background border p-2 scrollbar-thin ${
+                        tool.error ? "text-destructive" : "text-muted-foreground"
+                      }`}
+                    >
+                      {tool.error || tool.preview}
+                    </pre>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {/* Badge final de l'agent */}
+        {msg.agentMeta && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="text-[10px]"
+              title={msg.agentMeta.note || undefined}
+            >
+              Agent : {msg.agentMeta.iterations}{' '}
+              {msg.agentMeta.iterations > 1 ? "itérations" : "itération"}
+              {' · '}
+              {msg.agentMeta.toolsUsedCount === 0
+                ? "aucun appel d'outil"
+                : msg.agentMeta.toolsUsedCount === 1
+                  ? "1 appel d'outil"
+                  : `${msg.agentMeta.toolsUsedCount} appels d'outils`}
+            </Badge>
+            {msg.agentMeta.note && (
+              <span className="text-[10px] text-muted-foreground leading-snug">
+                {msg.agentMeta.note}
               </span>
             )}
           </div>
