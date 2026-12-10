@@ -1,6 +1,6 @@
 {
   "name": "thesisframe",
-  "version": "1.10.29",
+  "version": "1.10.30",
   "private": true,
   "description": "ThesisFrame — Assistant intelligent pour la rédaction de thèses de doctorat",
   "scripts": {
